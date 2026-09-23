@@ -59,3 +59,30 @@ export function buildManifestEntry(
     updatedAt: options.now ?? new Date().toISOString(),
   };
 }
+
+/** Build a complete manifest from a sorted list of legacy filenames and their bytes. */
+export function buildManifest(
+  documents: Array<{ originalName: string; content: string | Buffer }>,
+  options: BuildEntryOptions = {},
+): ContentManifest {
+  const now = options.now ?? new Date().toISOString();
+  const reserved = new Set<string>();
+  const entries = [...documents]
+    .sort((a, b) => a.originalName.localeCompare(b.originalName, 'zh-Hans-CN'))
+    .map((doc) => {
+      const parsed = parseDocumentName(doc.originalName);
+      const year = /^\d{4}$/.test(parsed.year) ? parsed.year : (options.year ?? DEFAULT_YEAR);
+      const buffer = Buffer.isBuffer(doc.content) ? doc.content : Buffer.from(doc.content, 'utf8');
+      const entry = buildManifestEntry(doc.originalName, buffer, { ...options, now, year });
+      const uniqueName = canonicalFilename(doc.originalName, reserved);
+      return { ...entry, canonicalName: uniqueName, canonicalPath: posix.join('content', 'canonical', year, uniqueName) };
+    });
+
+  return {
+    schemaVersion: MANIFEST_VERSION,
+    generatedAt: now,
+    year: options.year ?? DEFAULT_YEAR,
+    counts: countByStatus(entries),
+    entries,
+  };
+}
