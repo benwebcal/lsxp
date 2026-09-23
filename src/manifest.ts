@@ -86,3 +86,11 @@ export function buildManifest(
     entries,
   };
 }
+
+/** Load and parse a manifest from disk, with schema validation. */
+export async function loadManifest(rootDir: string, manifestPath = MANIFEST_PATH): Promise<ContentManifest> {
+  const raw = await readFile(join(rootDir, manifestPath), 'utf8');
+  return validateManifest(JSON.parse(raw) as unknown);
+}
+
+/** Validate the shape and uniqueness constraints of a manifest object. */
