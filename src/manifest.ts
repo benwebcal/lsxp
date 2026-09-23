@@ -94,3 +94,48 @@ export async function loadManifest(rootDir: string, manifestPath = MANIFEST_PATH
 }
 
 /** Validate the shape and uniqueness constraints of a manifest object. */
+export function validateManifest(value: unknown): ContentManifest {
+  if (!value || typeof value !== 'object') throw new Error('Manifest must be an object');
+  const obj = value as Partial<ContentManifest>;
+  if (obj.schemaVersion !== MANIFEST_VERSION) {
+    throw new Error(`Unsupported manifest schemaVersion: ${String(obj.schemaVersion)}`);
+  }
+  if (!Array.isArray(obj.entries)) throw new Error('Manifest entries must be an array');
+  if (typeof obj.generatedAt !== 'string') throw new Error('Manifest generatedAt must be a string');
+  if (typeof obj.year !== 'string') throw new Error('Manifest year must be a string');
+
+  const originals = new Set<string>();
+  const canonicals = new Set<string>();
+  for (const [index, entry] of obj.entries.entries()) {
+    if (!entry || typeof entry !== 'object') throw new Error(`Entry ${index} must be an object`);
+    if (typeof entry.originalName !== 'string' || !entry.originalName) {
+      throw new Error(`Entry ${index} has an invalid originalName`);
+    }
+    if (typeof entry.canonicalPath !== 'string' || !entry.canonicalPath) {
+      throw new Error(`Entry ${index} has an invalid canonicalPath`);
+    }
+    if (typeof entry.rawPath !== 'string' || !entry.rawPath) {
+      throw new Error(`Entry ${index} has an invalid rawPath`);
+    }
+    if (!/^[a-f0-9]{64}$/.test(entry.sha256 ?? '')) {
+      throw new Error(`Entry ${index} has an invalid sha256`);
+    }
+    if (originals.has(entry.originalName)) {
+      throw new Error(`Duplicate originalName in manifest: ${entry.originalName}`);
+    }
+    if (canonicals.has(entry.canonicalPath)) {
+      throw new Error(`Duplicate canonicalPath in manifest: ${entry.canonicalPath}`);
+    }
+    originals.add(entry.originalName);
+    canonicals.add(entry.canonicalPath);
+  }
+
+  return obj as ContentManifest;
+}
+
+/** Atomically write a manifest to disk (create config directory if needed). */
+export async function writeManifest(rootDir: string, manifest: ContentManifest): Promise<void> {
+  const target = join(rootDir, MANIFEST_PATH);
+  await mkdir(dirname(target), { recursive: true });
+  await writeFile(target, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+}
