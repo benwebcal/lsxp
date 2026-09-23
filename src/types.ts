@@ -47,3 +47,11 @@ export interface ManifestEntry {
   /** ISO-8601 timestamp of the last status transition. */
   updatedAt: string;
 }
+
+export interface ContentManifest {
+  schemaVersion: 1;
+  generatedAt: string;
+  year: string;
+  counts: Record<MigrationStatus, number>;
+  entries: ManifestEntry[];
+}
