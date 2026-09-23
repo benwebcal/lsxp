@@ -30,3 +30,32 @@ export function countByStatus(entries: ManifestEntry[]): Record<MigrationStatus,
   for (const entry of entries) counts[entry.status] += 1;
   return counts;
 }
+
+/** Build one manifest entry from the legacy filename and raw file bytes. */
+export function buildManifestEntry(
+  originalName: string,
+  rawContent: string | Buffer,
+  options: BuildEntryOptions = {},
+): ManifestEntry {
+  const parsed = parseDocumentName(originalName);
+  const year = /^\d{4}$/.test(parsed.year) ? parsed.year : (options.year ?? DEFAULT_YEAR);
+  const buffer = Buffer.isBuffer(rawContent) ? rawContent : Buffer.from(rawContent, 'utf8');
+  const sha256 = createHash('sha256').update(buffer).digest('hex');
+  const canonicalName = canonicalFilename(originalName);
+
+  return {
+    originalName,
+    rawPath: posix.join('content', 'raw', year, originalName),
+    canonicalPath: posix.join('content', 'canonical', year, canonicalName),
+    year,
+    canonicalName,
+    title: parsed.title,
+    column: parsed.column,
+    source: parsed.source,
+    slug: parsed.slug,
+    sha256,
+    bytes: buffer.byteLength,
+    status: 'pending',
+    updatedAt: options.now ?? new Date().toISOString(),
+  };
+}
