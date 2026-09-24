@@ -76,3 +76,47 @@ async function makeReadOnly(path: string): Promise<void> {
 }
 
 /** Ensure the raw archive copy exists and matches the expected digest. */
+async function ensureReadOnlyArchive(archivePath: string, expectedSha256: string): Promise<void> {
+  try {
+    const bytes = await readFile(archivePath);
+    if (hashBytes(bytes) !== expectedSha256) {
+      throw new Error(`Raw archive hash mismatch: ${archivePath}`);
+    }
+    await makeReadOnly(archivePath);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    throw new Error(`Missing raw archive file: ${archivePath}`);
+  }
+}
+
+/** Verify raw archive, canonical documents, and manifest consistency. */
+export async function verifyMigration(rootDir: string): Promise<string[]> {
+  const errors: string[] = [];
+  let manifest: ContentManifest;
+  try {
+    manifest = await loadManifest(rootDir);
+  } catch (error) {
+    return [`Cannot load ${MANIFEST_PATH}: ${(error as Error).message}`];
+  }
+
+  for (const entry of manifest.entries) {
+    try {
+      const raw = await readFile(join(rootDir, entry.rawPath));
+      if (hashBytes(raw) !== entry.sha256) errors.push(`Raw archive corrupted: ${entry.rawPath}`);
+    } catch {
+      errors.push(`Missing raw archive: ${entry.rawPath}`);
+    }
+    try {
+      const canonical = await readFile(join(rootDir, entry.canonicalPath), 'utf8');
+      if (!canonical.includes(`original_name: ${JSON.stringify(entry.originalName)}`)) {
+        errors.push(`Canonical traceability missing: ${entry.canonicalPath}`);
+      }
+      if (!canonical.includes(`sha256: ${entry.sha256}`)) {
+        errors.push(`Canonical digest mismatch: ${entry.canonicalPath}`);
+      }
+    } catch {
+      errors.push(`Missing canonical document: ${entry.canonicalPath}`);
+    }
+  }
+  return errors;
+}
