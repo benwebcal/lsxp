@@ -31,3 +31,11 @@ async function main(argv: string[]): Promise<number> {
   );
   return 0;
 }
+
+main(process.argv.slice(2)).then(
+  (code) => process.exitCode = code,
+  (error) => {
+    console.error((error as Error).message);
+    process.exitCode = 1;
+  },
+);
