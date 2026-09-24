@@ -120,3 +120,64 @@ export async function verifyMigration(rootDir: string): Promise<string[]> {
   }
   return errors;
 }
+
+/**
+ * Move root Markdown files into read-only content/raw/<year>/ and generate
+ * canonical documents plus config/content-manifest.json. Re-running with an
+ * empty root regenerates canonical documents from the immutable raw archive.
+ */
+export async function migrate(options: MigrateOptions = {}): Promise<MigrateResult> {
+  const rootDir = resolve(options.rootDir ?? process.cwd());
+  const now = options.now ?? new Date().toISOString();
+  const year = options.year ?? '2026';
+  const rawDir = join(rootDir, 'content', 'raw', year);
+  const canonicalDir = join(rootDir, 'content', 'canonical', year);
+  const legacyNames = await listLegacyDocuments(rootDir);
+
+  if (options.checkOnly) {
+    return { manifest: await loadManifest(rootDir), rawWritten: 0, canonicalWritten: 0, errors: await verifyMigration(rootDir) };
+  }
+
+  await mkdir(rawDir, { recursive: true });
+  await mkdir(canonicalDir, { recursive: true });
+
+  let manifest: ContentManifest;
+  if (legacyNames.length > 0) {
+    const documents = await Promise.all(
+      legacyNames.map(async (originalName) => ({
+        originalName,
+        content: await readFile(join(rootDir, originalName)),
+      })),
+    );
+    manifest = buildManifest(documents, { now, year });
+
+    for (const [index, entry] of manifest.entries.entries()) {
+      const sourcePath = join(rootDir, entry.originalName);
+      const rawPath = join(rootDir, entry.rawPath);
+      await mkdir(dirname(rawPath), { recursive: true });
+      await copyFile(sourcePath, rawPath);
+      await makeReadOnly(rawPath);
+      await unlink(sourcePath);
+      entry.status = hashBytes(await readFile(rawPath)) === entry.sha256 ? 'verified' : 'failed';
+      await writeFile(join(rootDir, entry.canonicalPath), renderCanonicalDocument(entry, documents[index].content.toString('utf8')), 'utf8');
+    }
+  } else {
+    manifest = await loadManifest(rootDir);
+    for (const entry of manifest.entries) {
+      const rawPath = join(rootDir, entry.rawPath);
+      const raw = await readFile(rawPath);
+      await ensureReadOnlyArchive(rawPath, entry.sha256);
+      entry.status = hashBytes(raw) === entry.sha256 ? 'verified' : 'failed';
+      await writeFile(join(rootDir, entry.canonicalPath), renderCanonicalDocument(entry, raw.toString('utf8')), 'utf8');
+    }
+  }
+
+  manifest.counts = countByStatus(manifest.entries);
+  await writeManifest(rootDir, manifest);
+  return {
+    manifest,
+    rawWritten: manifest.entries.length,
+    canonicalWritten: manifest.entries.length,
+    errors: [],
+  };
+}
