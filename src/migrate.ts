@@ -181,3 +181,16 @@ export async function migrate(options: MigrateOptions = {}): Promise<MigrateResu
     errors: [],
   };
 }
+
+/** Move a single file into the raw archive without removing a read-only copy. */
+export async function archiveFile(sourcePath: string, archivePath: string): Promise<void> {
+  await mkdir(dirname(archivePath), { recursive: true });
+  try {
+    await rename(sourcePath, archivePath);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EXDEV') throw error;
+    await copyFile(sourcePath, archivePath);
+    await unlink(sourcePath);
+  }
+  await makeReadOnly(archivePath);
+}
