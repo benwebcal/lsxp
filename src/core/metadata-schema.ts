@@ -84,3 +84,78 @@ export interface CanonicalNameResult {
   collided: boolean;
 }
 
+export const DEFAULT_NAMING_RULES: NamingRulesConfig = {
+  schemaVersion: 1,
+  extension: '.md',
+  year: { default: '2026', pattern: '^\\d{4}$', prefixPattern: '^\\{(\\d{4})' },
+  cleanup: {
+    stripLeadingBraces: true,
+    stripStrayBrackets: true,
+    bracketCharacters: '{}[]',
+    controlCharacters: '[\\u0000-\\u001f\\u007f<>:"\\\\|?*]',
+    trailingPunctuation: '[-_\\s\\[\\]{}()（）]+$',
+    collapseWhitespace: true,
+  },
+  separators: { column: ['：', ':'], source: '-', alternateSource: ['—', '–', '_'] },
+  column: { minLength: 2, maxLength: 12, inferFromPrefix: true, knownPrefixes: [] },
+  source: { maxLength: 32, minLength: 2 },
+  topic: { maxLength: 120 },
+  canonical: {
+    idAlgorithm: 'sha256',
+    idLength: 12,
+    slugMaxLength: 48,
+    slugFallback: 'doc',
+    filenamePattern: '{year}-{slug}-{id}.md',
+    collisionSuffixStart: 2,
+  },
+};
+
+/** Validate an untrusted rules object and fill any missing optional fields. */
+export function validateNamingRules(value: unknown): NamingRulesConfig {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new TypeError('Naming rules must be an object');
+  }
+  const raw = value as Partial<NamingRulesConfig>;
+  if (raw.schemaVersion !== 1) {
+    throw new Error(`Unsupported naming rules schemaVersion: ${String(raw.schemaVersion)}`);
+  }
+  if (typeof raw.extension !== 'string' || !raw.extension.startsWith('.')) {
+    throw new Error('Naming rules extension must start with a dot');
+  }
+  if (!raw.year || typeof raw.year.prefixPattern !== 'string' || typeof raw.year.pattern !== 'string') {
+    throw new Error('Naming rules year patterns are required');
+  }
+  if (!raw.cleanup || typeof raw.cleanup.controlCharacters !== 'string') {
+    throw new Error('Naming rules cleanup rules are required');
+  }
+  if (!raw.separators || !Array.isArray(raw.separators.column) || raw.separators.column.length === 0) {
+    throw new Error('Naming rules column separators are required');
+  }
+  if (!raw.canonical || raw.canonical.idAlgorithm !== 'sha256' || !Number.isInteger(raw.canonical.idLength)) {
+    throw new Error('Naming rules canonical id configuration is invalid');
+  }
+  if (!raw.column || !Array.isArray(raw.column.knownPrefixes)) {
+    throw new Error('Naming rules known column prefixes are required');
+  }
+  // Compile regexes eagerly so a malformed config fails fast.
+  for (const pattern of [raw.year.prefixPattern, raw.year.pattern, raw.cleanup.controlCharacters, raw.cleanup.trailingPunctuation]) {
+    if (pattern) new RegExp(pattern);
+  }
+
+  return {
+    description: raw.description,
+    ...raw,
+    extension: raw.extension,
+    cleanup: { ...DEFAULT_NAMING_RULES.cleanup, ...raw.cleanup },
+    separators: { ...DEFAULT_NAMING_RULES.separators, ...raw.separators },
+    column: { ...DEFAULT_NAMING_RULES.column, ...raw.column },
+    source: { ...DEFAULT_NAMING_RULES.source, ...raw.source },
+    topic: { ...DEFAULT_NAMING_RULES.topic, ...raw.topic },
+    canonical: { ...DEFAULT_NAMING_RULES.canonical, ...raw.canonical },
+    year: { ...DEFAULT_NAMING_RULES.year, ...raw.year },
+  } as NamingRulesConfig;
+}
+
+/** Metadata catalog describing the on-disk manifest and document ID contract. */
+export const METADATA_SCHEMA_VERSION = 1 as const;
+export const DOCUMENT_ID_LENGTH = 12;
