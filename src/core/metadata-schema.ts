@@ -47,3 +47,30 @@ export interface NamingRulesConfig {
     collisionSuffixStart: number;
   };
 }
+
+export interface DocumentMetadata {
+  /** Stable, collision-resistant document ID derived from originalName. */
+  id: string;
+  /** Original filename including `.md` extension. */
+  originalName: string;
+  /** Cleaned filename with leading stray brace and stray brackets removed. */
+  cleanName: string;
+  /** Four-digit year, or 'unknown' when the legacy name has no year prefix. */
+  year: string;
+  /** Editorial column label, inferred from the colon prefix or a known prefix. */
+  column: string | null;
+  /** How the column was determined. */
+  columnSource: 'explicit' | 'inferred' | 'none';
+  /** Descriptive topic segment (title without the source suffix). */
+  topic: string;
+  /** Trailing publication/source segment after the final separator. */
+  source: string | null;
+  /** Full human-readable title reconstructed from topic and source. */
+  title: string;
+  /** Lowercase ASCII slug used in canonical filenames. */
+  slug: string;
+  /** True when the cleaned filename matches the canonical naming convention. */
+  hasExplicitColumn: boolean;
+  /** Non-fatal normalization warnings (e.g. trimmed stray bracket, unknown year). */
+  warnings: string[];
+}
