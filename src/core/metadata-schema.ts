@@ -74,3 +74,13 @@ export interface DocumentMetadata {
   /** Non-fatal normalization warnings (e.g. trimmed stray bracket, unknown year). */
   warnings: string[];
 }
+
+export interface CanonicalNameResult {
+  /** Stable canonical filename for this originalName. */
+  name: string;
+  /** Stable document ID embedded in the filename. */
+  id: string;
+  /** True when a collision suffix was appended. */
+  collided: boolean;
+}
+
