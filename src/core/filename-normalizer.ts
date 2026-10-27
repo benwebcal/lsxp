@@ -170,20 +170,10 @@ export function parseDocumentName(
 
   // 3. Infer a glued column prefix when no colon was present.
   if (column === null && rules.column.inferFromPrefix) {
-    const bracketPattern = new RegExp(`[${rules.cleanup.bracketCharacters.replace(/[\\\]^-]/g, '\\  // 3. Infer a glued column prefix when no colon was present.
-  if (column === null && rules.column.inferFromPrefix) {
-    const cleanedDescriptive = descriptive.replace(new RegExp(rules.cleanup.bracketCharacters.split('').map((c) => `\\${c}`).join('|'), 'g'), '');
-    const match = sortedKnownColumns(rules).find((prefix) => cleanedDescriptive.startsWith(prefix));
-    if (match) {
-      const tail = cleanedDescriptive.slice(match.length);
-      // Require a non-empty tail after the column prefix to avoid false positives.
-      if (tail.length > 0 && tail.length >= rules.column.minLength) {
-        column = match;
-        columnSource = 'inferred';
-        descriptive = remainder.slice(descriptive.indexOf(match) + match.length);
-      }
-    }
-  }')}]`, 'g');
+    const bracketPattern = new RegExp(
+      `[${rules.cleanup.bracketCharacters.split('').map((char) => `\\${char}`).join('')}]`,
+      'g',
+    );
     const cleanedDescriptive = descriptive.replace(bracketPattern, '');
     const match = sortedKnownColumns(rules).find((prefix) => cleanedDescriptive.startsWith(prefix));
     if (match) {
