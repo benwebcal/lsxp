@@ -179,7 +179,7 @@ export function parseDocumentName(
     if (match) {
       const tail = cleanedDescriptive.slice(match.length);
       // Require a non-empty tail after the column prefix to avoid false positives.
-      if (tail.length >= rules.column.minLength) {
+      if (tail.length > 0 && tail.length >= rules.column.minLength) {
         column = match;
         columnSource = 'inferred';
         descriptive = cleanedDescriptive.slice(match.length);
