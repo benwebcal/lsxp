@@ -78,3 +78,21 @@ export function inspectEncoding(bytes: Buffer, rules: ValidationRulesConfig = lo
     hasReplacementChar,
   };
 }
+
+/** Strip a leading UTF-8 BOM and normalize CRLF/CR to LF. */
+export function normalizeText(input: string, rules: ValidationRulesConfig = loadValidationRules()): string {
+  if (typeof input !== 'string') throw new TypeError('Expected a string for text normalization');
+  const withoutBom = rules.encoding.stripBom && input.charCodeAt(0) === 0xfeff ? input.slice(1) : input;
+  return normalizeNewlines(withoutBom, rules);
+}
+
+/** Convert all newline conventions to the configured target newline. */
+export function normalizeNewlines(input: string, rules: ValidationRulesConfig = loadValidationRules()): string {
+  const target = rules.encoding.newline === 'crlf' ? '\r\n' : '\n';
+  return input.replace(/\r\n|\r/g, target);
+}
+
+/** Read a Markdown file and return its encoding inspection without modifying it. */
+export async function readDocumentBytes(path: string, rules: ValidationRulesConfig = loadValidationRules()): Promise<EncodingInspection> {
+  return inspectEncoding(await readFile(path), rules);
+}
