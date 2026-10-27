@@ -48,3 +48,33 @@ export interface EncodingInspection {
 }
 
 /** Inspect raw bytes for UTF-8 validity, BOM, and newline conventions. */
+export function inspectEncoding(bytes: Buffer, rules: ValidationRulesConfig = loadValidationRules()): EncodingInspection {
+  if (!Buffer.isBuffer(bytes)) throw new TypeError('Expected a Buffer for encoding inspection');
+  const hasBom = bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
+  const hasCrlf = bytes.includes(Buffer.from('\r\n'));
+  const hasCrOnly = /[^\r]\r(?!\n)|^\r(?!\n)/.test(bytes.toString('latin1'));
+
+  // TextDecoder('utf-8', { fatal: true }) detects malformed byte sequences.
+  let validUtf8 = true;
+  let text: string;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    validUtf8 = false;
+    text = bytes.toString('utf8');
+  }
+  const hasReplacementChar = text.includes(rules.encoding.replacementCharacter);
+  if (hasReplacementChar) validUtf8 = false;
+  const body = hasBom ? text.slice(1) : text;
+  const normalized = normalizeNewlines(body, rules);
+  return {
+    text,
+    normalized,
+    hasBom,
+    hasCrlf,
+    hasCr: hasCrOnly,
+    validUtf8,
+    mixedNewlines: hasCrlf || hasCrOnly,
+    hasReplacementChar,
+  };
+}
