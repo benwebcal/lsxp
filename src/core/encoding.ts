@@ -28,3 +28,23 @@ export function setValidationRules(rules: ValidationRulesConfig | null): void {
   cachedRules = rules ? validateValidationRules(rules) : null;
 }
 
+export interface EncodingInspection {
+  /** UTF-8 decoded text with BOM and mixed newlines preserved. */
+  text: string;
+  /** Normalized text (BOM stripped, CRLF/CR converted to LF). */
+  normalized: string;
+  /** True when the raw bytes begin with a UTF-8 BOM. */
+  hasBom: boolean;
+  /** True when bytes contain CRLF sequences. */
+  hasCrlf: boolean;
+  /** True when bytes contain lone CR (classic Mac) line endings. */
+  hasCr: boolean;
+  /** True when input is valid UTF-8 (no replacement characters introduced). */
+  validUtf8: boolean;
+  /** True when CRLF or lone CR line endings are present. */
+  mixedNewlines: boolean;
+  /** True when the decoded text contains U+FFFD replacement characters. */
+  hasReplacementChar: boolean;
+}
+
+/** Inspect raw bytes for UTF-8 validity, BOM, and newline conventions. */
