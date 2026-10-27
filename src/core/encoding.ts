@@ -16,3 +16,15 @@ const DEFAULT_CONFIG_PATH = resolve(dirname(fileURLToPath(import.meta.url)), '..
 let cachedRules: ValidationRulesConfig | null = null;
 
 /** Load and validate the shared validation rules from config/validation-rules.json. */
+export function loadValidationRules(configPath = DEFAULT_CONFIG_PATH): ValidationRulesConfig {
+  if (configPath === DEFAULT_CONFIG_PATH && cachedRules) return cachedRules;
+  const rules = validateValidationRules(JSON.parse(readFileSync(configPath, 'utf8')) as unknown);
+  if (configPath === DEFAULT_CONFIG_PATH) cachedRules = rules;
+  return rules;
+}
+
+/** Override the cached validation rules (useful for tests). */
+export function setValidationRules(rules: ValidationRulesConfig | null): void {
+  cachedRules = rules ? validateValidationRules(rules) : null;
+}
+
