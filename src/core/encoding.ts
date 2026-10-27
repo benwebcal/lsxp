@@ -1,0 +1,18 @@
+/**
+ * UTF-8/BOM decoding and deterministic newline normalization.
+ *
+ * Legacy archives are stored verbatim (read-only), so all normalization here is
+ * non-destructive and reported rather than silently rewriting source bytes.
+ */
+
+import { readFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:url';
+import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
+import { validateValidationRules, type ValidationRulesConfig } from './validation-rules.ts';
+
+const DEFAULT_CONFIG_PATH = resolve(dirname(fileURLToPath(import.meta.url)), '../../config/validation-rules.json');
+
+let cachedRules: ValidationRulesConfig | null = null;
+
+/** Load and validate the shared validation rules from config/validation-rules.json. */
