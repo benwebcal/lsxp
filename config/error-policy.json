@@ -1,0 +1,186 @@
+{
+  "schemaVersion": 1,
+  "description": "Structured error catalog, exit code mapping, boundary limits and batch execution strategies for the lsxp content archive pipeline.",
+  "defaultMode": "fail-fast",
+  "exitCodes": {
+    "success": 0,
+    "unexpected": 1,
+    "validation": 2,
+    "conflict": 3,
+    "integrity": 4,
+    "io": 5,
+    "config": 6
+  },
+  "modes": {
+    "dry-run": {
+      "writes": false,
+      "stopOnFirstError": false,
+      "description": "Run every validation and build the full batch plan without creating, modifying or deleting any file."
+    },
+    "fail-fast": {
+      "writes": true,
+      "stopOnFirstError": true,
+      "description": "Preflight the entire batch; if any error exists, abort before writing. Only commit when all steps are valid."
+    },
+    "continue-on-error": {
+      "writes": true,
+      "stopOnFirstError": false,
+      "description": "Skip invalid steps, record their structured errors, and atomically commit only the valid steps."
+    }
+  },
+  "limits": {
+    "maxFilenameLength": 180,
+    "maxRelativePathLength": 260,
+    "minColumnLength": 2,
+    "maxColumnLength": 12,
+    "minSourceLength": 2,
+    "maxSourceLength": 32,
+    "maxTopicLength": 120,
+    "allowedExtensions": [".md"],
+    "minYear": 2000,
+    "maxYear": 2100,
+    "forbiddenPathSegments": ["..", ".git", ".lsxp-stage"]
+  },
+  "codes": {
+    "E_INVALID_FILENAME": {
+      "category": "validation",
+      "severity": "error",
+      "exitCode": 2,
+      "message": "Invalid document filename",
+      "hint": "Use a .md filename without path separators, control characters or empty segments."
+    },
+    "E_INVALID_YEAR": {
+      "category": "validation",
+      "severity": "error",
+      "exitCode": 2,
+      "message": "Invalid or unsupported year",
+      "hint": "The filename must start with {YYYY and the year must be within configured bounds."
+    },
+    "E_INVALID_COLUMN": {
+      "category": "validation",
+      "severity": "error",
+      "exitCode": 2,
+      "message": "Invalid editorial column",
+      "hint": "Column length must be between minColumnLength and maxColumnLength and contain no unsafe characters."
+    },
+    "E_MISSING_SOURCE": {
+      "category": "validation",
+      "severity": "error",
+      "exitCode": 2,
+      "message": "Missing source field in filename",
+      "hint": "Legacy filenames must end with '-<source>.md'."
+    },
+    "E_INVALID_SOURCE": {
+      "category": "validation",
+      "severity": "error",
+      "exitCode": 2,
+      "message": "Invalid source field in filename",
+      "hint": "Source must be between minSourceLength and maxSourceLength characters after sanitization."
+    },
+    "E_DUPLICATE_ID": {
+      "category": "conflict",
+      "severity": "error",
+      "exitCode": 3,
+      "message": "Duplicate document identifier or original filename",
+      "hint": "Ensure every legacy filename is unique; document IDs are derived from the original filename."
+    },
+    "E_PATH_CONFLICT": {
+      "category": "conflict",
+      "severity": "error",
+      "exitCode": 3,
+      "message": "Two documents resolve to the same output path",
+      "hint": "Resolve colliding canonical or raw paths before migrating."
+    },
+    "E_FILENAME_TOO_LONG": {
+      "category": "conflict",
+      "severity": "error",
+      "exitCode": 3,
+      "message": "Filename or relative path exceeds the configured limit",
+      "hint": "Shorten the original filename or adjust limits in config/error-policy.json."
+    },
+    "E_INVALID_PATH": {
+      "category": "conflict",
+      "severity": "error",
+      "exitCode": 3,
+      "message": "Path escapes the repository root or contains a forbidden segment",
+      "hint": "Paths must be relative POSIX paths without '..', '.git' or staging segments."
+    },
+    "E_MANIFEST_LOAD_FAILED": {
+      "category": "integrity",
+      "severity": "error",
+      "exitCode": 4,
+      "message": "Cannot load or parse the content manifest",
+      "hint": "Check config/content-manifest.json for valid JSON and schemaVersion 1."
+    },
+    "E_MANIFEST_DISK_MISMATCH": {
+      "category": "integrity",
+      "severity": "error",
+      "exitCode": 4,
+      "message": "Manifest disagrees with files on disk",
+      "hint": "Regenerate the manifest or restore the missing/corrupted files."
+    },
+    "E_RAW_MISSING": {
+      "category": "integrity",
+      "severity": "error",
+      "exitCode": 4,
+      "message": "Immutable raw archive file is missing",
+      "hint": "Restore the raw copy from backup before regenerating canonical documents."
+    },
+    "E_CHECKSUM_MISMATCH": {
+      "category": "integrity",
+      "severity": "error",
+      "exitCode": 4,
+      "message": "SHA-256 digest does not match the manifest",
+      "hint": "Raw archives are immutable; investigate tampering before retrying."
+    },
+    "E_CANONICAL_MISSING": {
+      "category": "integrity",
+      "severity": "error",
+      "exitCode": 4,
+      "message": "Canonical document is missing",
+      "hint": "Re-run migration to regenerate canonical documents from the raw archive."
+    },
+    "E_CANONICAL_TRACEABILITY": {
+      "category": "integrity",
+      "severity": "error",
+      "exitCode": 4,
+      "message": "Canonical frontmatter is missing traceability metadata",
+      "hint": "Regenerate the canonical document from its manifest entry."
+    },
+    "E_WRITE_FAILED": {
+      "category": "io",
+      "severity": "error",
+      "exitCode": 5,
+      "message": "Filesystem write or commit failed",
+      "hint": "Check disk space and permissions; staged changes were rolled back."
+    },
+    "E_SOURCE_CLEANUP_FAILED": {
+      "category": "io",
+      "severity": "error",
+      "exitCode": 5,
+      "message": "Could not remove the migrated root source file",
+      "hint": "Archive and canonical copies were already committed; remove the duplicate root file manually."
+    },
+    "E_INVALID_CONFIG": {
+      "category": "config",
+      "severity": "error",
+      "exitCode": 6,
+      "message": "Invalid configuration or policy file",
+      "hint": "Validate config/*.json against their schemas and check schemaVersion."
+    },
+    "E_UNKNOWN_COMMAND": {
+      "category": "validation",
+      "severity": "error",
+      "exitCode": 2,
+      "message": "Unknown CLI command or execution mode",
+      "hint": "Usage: cli.ts [migrate|check] [rootDir] [--dry-run|--fail-fast|--continue-on-error] [--policy <path>]"
+    },
+    "E_UNEXPECTED": {
+      "category": "unexpected",
+      "severity": "error",
+      "exitCode": 1,
+      "message": "Unexpected pipeline failure",
+      "hint": "Inspect the error context and stack trace."
+    }
+  }
+}
