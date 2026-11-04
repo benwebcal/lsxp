@@ -45,3 +45,53 @@ export interface ErrorCodeSpec {
   hint: string;
 }
 
+export interface PolicyLimits {
+  maxFilenameLength: number;
+  maxRelativePathLength: number;
+  minColumnLength: number;
+  maxColumnLength: number;
+  minSourceLength: number;
+  maxSourceLength: number;
+  maxTopicLength: number;
+  allowedExtensions: string[];
+  minYear: number;
+  maxYear: number;
+  forbiddenPathSegments: string[];
+}
+
+export interface ModeSpec {
+  writes: boolean;
+  stopOnFirstError: boolean;
+  description: string;
+}
+
+export interface ErrorPolicy {
+  schemaVersion: number;
+  description?: string;
+  defaultMode: ExecutionMode;
+  exitCodes: Record<string, number>;
+  modes: Record<ExecutionMode, ModeSpec>;
+  limits: PolicyLimits;
+  codes: Record<ErrorCode, ErrorCodeSpec>;
+}
+
+export interface ErrorContext {
+  /** Zero-based index of the failing item in a batch, when applicable. */
+  index?: number;
+  /** Original legacy filename, when applicable. */
+  originalName?: string;
+  /** Repository-relative or absolute path involved in the failure. */
+  path?: string;
+  /** Config file path, when a policy/config file failed to load. */
+  configPath?: string;
+  /** Expected value (e.g. SHA-256 digest, expected path). */
+  expected?: string;
+  /** Actual value observed on disk or in metadata. */
+  actual?: string;
+  /** Execution mode active when the error occurred. */
+  mode?: ExecutionMode;
+  /** Step name within the pipeline (preflight, commit, verify, ...). */
+  step?: string;
+  /** Arbitrary additional structured details. */
+  [key: string]: unknown;
+}
