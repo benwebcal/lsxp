@@ -200,3 +200,35 @@ export class PipelineError extends Error {
     };
   }
 }
+
+/** Convert any thrown value into a structured error. */
+export function toPipelineError(error: unknown, context: ErrorContext = {}): PipelineError {
+  if (error instanceof PipelineError) return error;
+  const message = error instanceof Error ? error.message : String(error);
+  return new PipelineError('E_UNEXPECTED', message, {
+    ...context,
+    cause: error instanceof Error ? error.name : undefined,
+  });
+}
+
+/** Format a single structured error for human-readable CLI output. */
+export function formatError(error: StructuredError | PipelineError): string {
+  const value = error instanceof PipelineError ? error.toJSON() : error;
+  const details = Object.entries(value.context)
+    .filter(([, v]) => v !== undefined && v !== null)
+    .map(([key, v]) => `${key}=${String(v)}`)
+    .join(', ');
+  const head = `[${value.code}] ${value.message}`;
+  return details ? `${head} (${details})` : head;
+}
+
+/** Derive the process exit code for a batch of structured errors. */
+export function exitCodeForErrors(errors: Array<StructuredError | PipelineError>, policy: ErrorPolicy = loadErrorPolicy()): number {
+  if (errors.length === 0) return policy.exitCodes.success;
+  let worst = 0;
+  for (const error of errors) {
+    const code = error instanceof PipelineError ? error.exitCode : error.exitCode;
+    if (code > worst) worst = code;
+  }
+  return worst;
+}
