@@ -146,3 +146,57 @@ export function validateErrorPolicy(value: unknown): ErrorPolicy {
   }
   return raw as ErrorPolicy;
 }
+
+/** Load the error policy from disk (cached for the default location). */
+export function loadErrorPolicy(policyPath = DEFAULT_POLICY_PATH): ErrorPolicy {
+  if (policyPath === DEFAULT_POLICY_PATH && cachedPolicy) return cachedPolicy;
+  const policy = validateErrorPolicy(JSON.parse(readFileSync(policyPath, 'utf8')) as unknown);
+  if (policyPath === DEFAULT_POLICY_PATH) cachedPolicy = policy;
+  return policy;
+}
+
+/** Override the cached policy (useful for tests). */
+export function setErrorPolicy(policy: ErrorPolicy | null): void {
+  cachedPolicy = policy ? validateErrorPolicy(policy) : null;
+}
+
+/** Check whether a string is a known structured error code. */
+export function isErrorCode(value: unknown): value is ErrorCode {
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(loadErrorPolicy().codes, value);
+}
+
+/** Create a structured error instance enriched with policy metadata. */
+export class PipelineError extends Error {
+  readonly code: ErrorCode;
+  readonly category: ErrorCategory;
+  readonly severity: 'error' | 'warning';
+  readonly exitCode: number;
+  readonly hint: string;
+  readonly context: ErrorContext;
+
+  constructor(code: ErrorCode, message?: string, context: ErrorContext = {}, policy: ErrorPolicy = loadErrorPolicy()) {
+    const spec = policy.codes[code];
+    if (!spec) throw new Error(`Unknown error code: ${code}`);
+    super(message ?? spec.message);
+    this.name = 'PipelineError';
+    this.code = code;
+    this.category = spec.category;
+    this.severity = spec.severity;
+    this.exitCode = spec.exitCode;
+    this.hint = spec.hint;
+    this.context = context;
+  }
+
+  /** Serialize as a plain object suitable for JSON logs. */
+  toJSON(): StructuredError {
+    return {
+      code: this.code,
+      category: this.category,
+      severity: this.severity,
+      exitCode: this.exitCode,
+      message: this.message,
+      hint: this.hint,
+      context: this.context,
+    };
+  }
+}
