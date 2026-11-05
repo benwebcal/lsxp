@@ -95,3 +95,54 @@ export interface ErrorContext {
   /** Arbitrary additional structured details. */
   [key: string]: unknown;
 }
+
+export interface StructuredError {
+  code: ErrorCode;
+  category: ErrorCategory;
+  severity: 'error' | 'warning';
+  exitCode: number;
+  message: string;
+  hint: string;
+  context: ErrorContext;
+}
+
+let cachedPolicy: ErrorPolicy | null = null;
+
+/** Validate an untrusted policy object and return a normalized copy. */
+export function validateErrorPolicy(value: unknown): ErrorPolicy {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('Error policy must be an object');
+  }
+  const raw = value as Partial<ErrorPolicy>;
+  if (raw.schemaVersion !== 1) {
+    throw new Error(`Unsupported error policy schemaVersion: ${String(raw.schemaVersion)}`);
+  }
+  if (!raw.codes || typeof raw.codes !== 'object') {
+    throw new Error('Error policy codes catalog is required');
+  }
+  if (!raw.modes || !raw.defaultMode || !raw.modes[raw.defaultMode]) {
+    throw new Error('Error policy execution modes are required');
+  }
+  for (const mode of ['dry-run', 'fail-fast', 'continue-on-error'] as const) {
+    const spec = raw.modes[mode];
+    if (!spec || typeof spec.writes !== 'boolean' || typeof spec.stopOnFirstError !== 'boolean') {
+      throw new Error(`Error policy mode ${mode} is incomplete`);
+    }
+  }
+  if (!raw.limits || typeof raw.limits.maxFilenameLength !== 'number' || typeof raw.limits.maxRelativePathLength !== 'number') {
+    throw new Error('Error policy limits are required');
+  }
+  if (!Array.isArray(raw.limits.allowedExtensions) || raw.limits.allowedExtensions.length === 0) {
+    throw new Error('Error policy allowedExtensions is required');
+  }
+  if (!Array.isArray(raw.limits.forbiddenPathSegments)) {
+    throw new Error('Error policy forbiddenPathSegments is required');
+  }
+  const codes = { ...raw.codes };
+  for (const [code, spec] of Object.entries(codes)) {
+    if (!spec || typeof spec.exitCode !== 'number' || typeof spec.message !== 'string' || typeof spec.hint !== 'string') {
+      throw new Error(`Invalid error code specification: ${code}`);
+    }
+  }
+  return raw as ErrorPolicy;
+}
