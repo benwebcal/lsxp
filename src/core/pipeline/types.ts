@@ -20,3 +20,27 @@ export interface PipelineFilters {
   maxDepth?: number;
 }
 
+export interface ScanEntry {
+  /** POSIX path relative to the repository root. */
+  relativePath: string;
+  /** Absolute filesystem path. */
+  absolutePath: string;
+  /** File size in bytes. */
+  size: number;
+  /** Last modification time as an ISO-8601 string. */
+  mtime: string;
+}
+
+export interface ContentIssue {
+  /** Stable code describing the content-level finding. */
+  code: string;
+  severity: ContentIssueSeverity;
+  message: string;
+  /** Optional 1-based line number in the original file. */
+  line?: number;
+  /** Suggested manual remediation. */
+  hint?: string;
+  /** Relative POSIX path of the document. */
+  path?: string;
+}
+
