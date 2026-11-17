@@ -63,3 +63,37 @@ export interface CleanedDocument {
   warnings: string[];
 }
 
+export interface BatchItem {
+  index: number;
+  relativePath: string;
+  originalName: string;
+  status: BatchItemStatus;
+  /** True when at least one artifact was written or would be written. */
+  changed: boolean;
+  metadata: DocumentMetadata | null;
+  canonicalPath: string | null;
+  rawPath: string | null;
+  sha256: string | null;
+  bytes: number;
+  errors: StructuredError[];
+  issues: ContentIssue[];
+  needsManualReview: boolean;
+  steps: BatchStep[];
+  skippedReason?: string;
+}
+
+export interface BatchOptions {
+  rootDir?: string;
+  mode?: ExecutionMode;
+  filters?: PipelineFilters;
+  /** Skip artifacts whose content already matches the expected bytes. */
+  incremental?: boolean;
+  deterministicNow?: string;
+  /** When false, raw/canonical/manifest outputs are not written (index-only mode). */
+  writeArtifacts?: boolean;
+  /** When false, reports/ files are not written. */
+  writeReports?: boolean;
+  policy?: ErrorPolicy;
+  namingRules?: NamingRulesConfig;
+  validationRules?: ValidationRulesConfig;
+}
