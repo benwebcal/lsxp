@@ -44,3 +44,22 @@ export interface ContentIssue {
   path?: string;
 }
 
+export interface CleanedDocument {
+  relativePath: string;
+  originalName: string;
+  /** BOM-stripped, LF-normalized body text. */
+  normalizedText: string;
+  /** SHA-256 of the normalized text bytes. */
+  normalizedSha256: string;
+  /** SHA-256 of the original raw bytes. */
+  rawSha256: string;
+  bytes: number;
+  lines: number;
+  encoding: Pick<
+    EncodingInspection,
+    'hasBom' | 'hasCrlf' | 'hasCr' | 'validUtf8' | 'mixedNewlines' | 'hasReplacementChar'
+  >;
+  issues: ContentIssue[];
+  warnings: string[];
+}
+
