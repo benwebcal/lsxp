@@ -30,3 +30,24 @@ export async function readBytesIfExists(path: string): Promise<Buffer | null> {
 }
 
 /** Write text only when the target differs; returns true when a write occurred. */
+export async function writeIfChanged(path: string, content: string): Promise<boolean> {
+  const current = await readIfExists(path);
+  if (current === content) return false;
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(path, content, 'utf8');
+  return true;
+}
+
+/** Write bytes only when the target differs; returns true when a write occurred. */
+export async function writeBytesIfChanged(path: string, content: Buffer): Promise<boolean> {
+  const current = await readBytesIfExists(path);
+  if (current !== null && current.equals(content)) return false;
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(path, content);
+  return true;
+}
+
+/**
+ * Derive a deterministic ISO timestamp from the newest input mtime so repeated
+ * runs over an unchanged tree produce byte-identical artifacts.
+ */
