@@ -72,3 +72,25 @@ export function validateFilters(
   }
   return errors;
 }
+
+/** True when a relative POSIX path matches one filter pattern. */
+export function matchPattern(relativePath: string, rawPattern: string): boolean {
+  const pattern = normalizePattern(rawPattern);
+  if (!pattern) return false;
+  const path = relativePath.replace(/\\/g, '/');
+  const name = posix.basename(path);
+
+  if (pattern.includes('*') || pattern.includes('?')) {
+    if (globToRegExp(pattern).test(path)) return true;
+    if (!pattern.includes('/') && globToRegExp(pattern).test(name)) return true;
+    if (pattern.endsWith('/**')) {
+      const prefix = pattern.slice(0, -3);
+      return path === prefix || path.startsWith(`${prefix}/`);
+    }
+    return false;
+  }
+
+  if (path === pattern || name === pattern) return true;
+  // Directory pattern: matches any descendant of the named directory.
+  return path.startsWith(`${pattern}/`) || pattern === path.split('/').slice(0, -1).join('/');
+}
