@@ -97,3 +97,26 @@ export interface BatchOptions {
   namingRules?: NamingRulesConfig;
   validationRules?: ValidationRulesConfig;
 }
+
+export interface BatchResult {
+  schemaVersion: 1;
+  generatedAt: string;
+  rootDir: string;
+  mode: ExecutionMode;
+  incremental: boolean;
+  filters: PipelineFilters;
+  scanned: number;
+  matched: number;
+  counts: Record<BatchItemStatus, number>;
+  items: BatchItem[];
+  errors: StructuredError[];
+  needsManualReview: string[];
+  /** Relative POSIX paths of artifacts written during this run. */
+  artifacts: string[];
+  dryRun: boolean;
+  durationMs: number;
+}
+
+export interface StructuredIssueContext extends ErrorContext {
+  step?: BatchStep;
+}
