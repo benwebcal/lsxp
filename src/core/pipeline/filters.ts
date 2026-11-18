@@ -94,3 +94,21 @@ export function matchPattern(relativePath: string, rawPattern: string): boolean 
   // Directory pattern: matches any descendant of the named directory.
   return path.startsWith(`${pattern}/`) || pattern === path.split('/').slice(0, -1).join('/');
 }
+
+/** True when a path passes include/exclude filters. */
+export function matchesFilters(relativePath: string, filters: { include?: string[]; exclude?: string[] } = {}): boolean {
+  if (filters.exclude?.some((pattern) => matchPattern(relativePath, pattern))) return false;
+  if (filters.include && filters.include.length > 0) {
+    return filters.include.some((pattern) => matchPattern(relativePath, pattern));
+  }
+  return true;
+}
+
+/** Check a candidate scan path against the error policy path limits. */
+export function checkScanPath(
+  relativePath: string,
+  policy: ErrorPolicy = loadErrorPolicy(),
+): PipelineError[] {
+  return validateRelativePath(relativePath, { policy, requireExtension: true })
+    .filter((error) => error.code !== 'E_INVALID_FILENAME' || basename(relativePath).length === 0);
+}
