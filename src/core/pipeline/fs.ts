@@ -18,3 +18,15 @@ export async function readIfExists(path: string): Promise<string | null> {
     throw error;
   }
 }
+
+/** Read a file as bytes, returning null when it does not exist. */
+export async function readBytesIfExists(path: string): Promise<Buffer | null> {
+  try {
+    return await readFile(path);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
+/** Write text only when the target differs; returns true when a write occurred. */
