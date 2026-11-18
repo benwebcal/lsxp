@@ -21,3 +21,10 @@ function globToRegExp(pattern: string): RegExp {
   const escaped = pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
   return new RegExp(`^${escaped}$`);
 }
+
+/** Normalize a filter pattern into a POSIX path without trailing slash. */
+export function normalizePattern(pattern: string): string {
+  return pattern.trim().replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, '');
+}
+
+/** Validate filter patterns; returns structured errors for malformed input. */
