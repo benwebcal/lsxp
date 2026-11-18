@@ -6,7 +6,7 @@
  */
 
 import { readFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:url';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { validateValidationRules, type ValidationRulesConfig } from './validation-rules.ts';
