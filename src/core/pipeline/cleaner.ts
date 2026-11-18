@@ -33,3 +33,18 @@ export function splitLines(text: string): string[] {
 }
 
 /** Extract a short, single-line plain-text snippet from Markdown body text. */
+export function extractSnippet(body: string, maxLength = 160): string {
+  const cleaned = body
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/[#>*_`~|]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return cleaned.length > maxLength ? `${cleaned.slice(0, maxLength).trimEnd()}…` : cleaned;
+}
+
+/**
+ * Inspect and normalize a raw Markdown document without modifying source bytes.
+ * Issues are advisory findings for maintainers; they never block the pipeline.
+ */
