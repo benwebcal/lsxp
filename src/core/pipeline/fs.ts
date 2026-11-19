@@ -51,3 +51,21 @@ export async function writeBytesIfChanged(path: string, content: Buffer): Promis
  * Derive a deterministic ISO timestamp from the newest input mtime so repeated
  * runs over an unchanged tree produce byte-identical artifacts.
  */
+export async function deterministicTimestamp(
+  rootDir: string,
+  mtimes: string[],
+  explicitNow?: string,
+): Promise<string> {
+  if (explicitNow) return explicitNow;
+  const candidates = [...mtimes].filter((value) => !Number.isNaN(Date.parse(value)));
+  if (candidates.length === 0) {
+    try {
+      const info = await stat(rootDir);
+      return info.mtime.toISOString();
+    } catch {
+      return '2026-01-01T00:00:00.000Z';
+    }
+  }
+  candidates.sort();
+  return candidates[candidates.length - 1];
+}
