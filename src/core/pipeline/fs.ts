@@ -69,3 +69,19 @@ export async function deterministicTimestamp(
   candidates.sort();
   return candidates[candidates.length - 1];
 }
+
+/** Convert a filesystem path to a repository-relative POSIX path. */
+export function toRelativePosix(rootDir: string, absolutePath: string): string {
+  return absolutePath.slice(rootDir.length).replace(/\\/g, '/').replace(/^\/+/, '');
+}
+
+/** Resolve a repository-relative POSIX path against root, guarding traversal. */
+export function resolveInsideRoot(rootDir: string, relativePath: string): string {
+  const resolvedRoot = rootDir.replace(/\\/g, '/').replace(/\/+$/, '');
+  const target = join(rootDir, relativePath);
+  const normalized = target.replace(/\\/g, '/');
+  if (!normalized.startsWith(`${resolvedRoot}/`)) {
+    throw new Error(`Path escapes repository root: ${relativePath}`);
+  }
+  return target;
+}
