@@ -151,3 +151,55 @@ export function buildContentIndex(
 }
 
 /** Aggregate all content issues from completed batch items. */
+export function buildIssuesReport(items: BatchItem[], generatedAt: string): IssuesReport {
+  const issues: ReportIssue[] = [];
+  for (const item of items) {
+    for (const issue of item.issues) {
+      issues.push({
+        ...issue,
+        code: issue.code,
+        severity: issue.severity,
+        path: issue.path ?? item.relativePath,
+        documentId: item.metadata?.id ?? '',
+        originalName: item.originalName,
+        relativePath: item.relativePath,
+      });
+    }
+  }
+  issues.sort(
+    (a, b) =>
+      a.relativePath.localeCompare(b.relativePath, 'zh-Hans-CN') ||
+      (a.line ?? 0) - (b.line ?? 0) ||
+      a.code.localeCompare(b.code),
+  );
+  return {
+    schemaVersion: INDEX_VERSION,
+    generatedAt,
+    counts: {
+      error: issues.filter((issue) => issue.severity === 'error').length,
+      warning: issues.filter((issue) => issue.severity === 'warning').length,
+      total: issues.length,
+      documents: new Set(issues.map((issue) => issue.relativePath)).size,
+    },
+    issues,
+  };
+}
+
+/** Build the high-level batch execution report. */
+export function buildBatchReport(result: BatchResult): BatchReport {
+  return {
+    schemaVersion: INDEX_VERSION,
+    generatedAt: result.generatedAt,
+    mode: result.mode,
+    incremental: result.incremental,
+    filters: result.filters,
+    scanned: result.scanned,
+    matched: result.matched,
+    counts: result.counts,
+    artifacts: result.artifacts,
+    errors: result.errors,
+    needsManualReview: result.needsManualReview,
+  };
+}
+
+/** Render a human-readable checklist of documents requiring manual repair. */
