@@ -203,3 +203,77 @@ export function buildBatchReport(result: BatchResult): BatchReport {
 }
 
 /** Render a human-readable checklist of documents requiring manual repair. */
+export function renderManualReview(index: ContentIndex, issuesReport: IssuesReport): string {
+  const byPath = new Map<string, ReportIssue[]>();
+  for (const issue of issuesReport.issues) {
+    const list = byPath.get(issue.relativePath) ?? [];
+    list.push(issue);
+    byPath.set(issue.relativePath, list);
+  }
+  const lines = [
+    '# Manual Review Checklist',
+    '',
+    `Generated: ${index.generatedAt}`,
+    `Documents requiring review: ${index.counts.needsManualReview} / ${index.counts.documents}`,
+    `Total issues: ${issuesReport.counts.total} (${issuesReport.counts.error} error, ${issuesReport.counts.warning} warning)`,
+    '',
+  ];
+
+  const flagged = index.documents.filter((doc) => doc.needsManualReview);
+  if (flagged.length === 0) {
+    lines.push('No documents require manual repair.', '');
+    return lines.join('\n');
+  }
+
+  for (const doc of flagged) {
+    lines.push(`## ${doc.title}`);
+    lines.push('');
+    lines.push(`- Path: \`${doc.relativePath}\``);
+    lines.push(`- ID: \`${doc.id}\``);
+    lines.push(`- Issues: ${doc.issues.error} error(s), ${doc.issues.warning} warning(s)`);
+    for (const issue of byPath.get(doc.relativePath) ?? []) {
+      const line = issue.line ? ` (line ${issue.line})` : '';
+      lines.push(`  - [${issue.severity}] ${issue.code}${line}: ${issue.message}`);
+      if (issue.hint) lines.push(`    - Hint: ${issue.hint}`);
+    }
+    lines.push('');
+  }
+  return lines.join('\n');
+}
+
+/** Write content/index.json and reports/ artifacts, returning relative paths written. */
+export async function writeIndexAndReports(
+  rootDir: string,
+  index: ContentIndex,
+  issuesReport: IssuesReport,
+  batchReport: BatchReport,
+): Promise<string[]> {
+  const written: string[] = [];
+  const targets: Array<[string, string]> = [
+    [INDEX_PATH, `${JSON.stringify(index, null, 2)}\n`],
+    [SUMMARY_REPORT_PATH, `${JSON.stringify(batchReport, null, 2)}\n`],
+    [ISSUES_REPORT_PATH, `${JSON.stringify(issuesReport, null, 2)}\n`],
+    [MANUAL_REVIEW_PATH, renderManualReview(index, issuesReport)],
+  ];
+  for (const [relativePath, content] of targets) {
+    if (await writeIfChanged(join(rootDir, relativePath), content)) written.push(relativePath);
+  }
+  return written;
+}
+
+/** Validate the shape of an on-disk content index. */
+export function validateContentIndex(value: unknown): ContentIndex {
+  if (!value || typeof value !== 'object') throw new Error('Content index must be an object');
+  const obj = value as Partial<ContentIndex>;
+  if (obj.schemaVersion !== INDEX_VERSION) throw new Error(`Unsupported content index schemaVersion: ${String(obj.schemaVersion)}`);
+  if (typeof obj.generatedAt !== 'string') throw new Error('Content index generatedAt must be a string');
+  if (!Array.isArray(obj.documents)) throw new Error('Content index documents must be an array');
+  const ids = new Set<string>();
+  for (const [index, doc] of obj.documents.entries()) {
+    if (!doc || typeof doc.id !== 'string' || !doc.id) throw new Error(`Document ${index} has an invalid id`);
+    if (typeof doc.relativePath !== 'string' || !doc.relativePath) throw new Error(`Document ${index} has an invalid relativePath`);
+    if (ids.has(doc.id)) throw new Error(`Duplicate document id in index: ${doc.id}`);
+    ids.add(doc.id);
+  }
+  return obj as ContentIndex;
+}
