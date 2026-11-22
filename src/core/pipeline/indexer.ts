@@ -56,3 +56,35 @@ export interface ContentIndex {
   };
   documents: IndexedDocument[];
 }
+
+export interface ReportIssue extends ContentIssue {
+  documentId: string;
+  originalName: string;
+  relativePath: string;
+  code: string;
+  severity: ContentIssueSeverity;
+  message: string;
+}
+
+export interface BatchReport {
+  schemaVersion: 1;
+  generatedAt: string;
+  mode: BatchResult['mode'];
+  incremental: boolean;
+  filters: BatchResult['filters'];
+  scanned: number;
+  matched: number;
+  counts: BatchResult['counts'];
+  artifacts: string[];
+  errors: BatchResult['errors'];
+  needsManualReview: string[];
+}
+
+export interface IssuesReport {
+  schemaVersion: 1;
+  generatedAt: string;
+  counts: { error: number; warning: number; total: number; documents: number };
+  issues: ReportIssue[];
+}
+
+/** Build the deterministic content index from batch items. */
