@@ -36,3 +36,31 @@ function emptyCounts(): BatchResult['counts'] {
 }
 
 /** Render canonical Markdown with deterministic traceable frontmatter. */
+export function renderBatchCanonical(
+  item: BatchItem,
+  cleaned: CleanedDocument,
+  metadata: NonNullable<BatchItem['metadata']>,
+  updatedAt: string,
+): string {
+  const frontmatter = [
+    '---',
+    'schema_version: 1',
+    `original_name: ${JSON.stringify(item.originalName)}`,
+    `document_id: ${JSON.stringify(metadata.id)}`,
+    `canonical_name: ${JSON.stringify(item.canonicalPath ? posix.basename(item.canonicalPath) : '')}`,
+    `title: ${JSON.stringify(metadata.title)}`,
+    `year: ${metadata.year}`,
+    `column: ${JSON.stringify(metadata.column)}`,
+    `source: ${JSON.stringify(metadata.source)}`,
+    `slug: ${JSON.stringify(metadata.slug)}`,
+    `sha256: ${cleaned.rawSha256}`,
+    `normalized_sha256: ${cleaned.normalizedSha256}`,
+    'status: verified',
+    `updated_at: ${JSON.stringify(updatedAt)}`,
+    '---',
+    '',
+  ];
+  return `${frontmatter.join('\n')}${cleaned.normalizedText.replace(/^\r?\n/, '')}`;
+}
+
+/** Execute the full batch pipeline over a repository root. */
