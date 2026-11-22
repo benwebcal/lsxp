@@ -88,3 +88,66 @@ export interface IssuesReport {
 }
 
 /** Build the deterministic content index from batch items. */
+export function buildContentIndex(
+  items: BatchItem[],
+  options: { generatedAt: string; contentTimestamp: string; bodyFor?: (item: BatchItem) => string },
+): ContentIndex {
+  const byColumn: Record<string, number> = {};
+  const bySource: Record<string, number> = {};
+  const byYear: Record<string, number> = {};
+  let errors = 0;
+  let warnings = 0;
+  let needsManualReview = 0;
+
+  const documents: IndexedDocument[] = items
+    .filter((item) => item.metadata !== null)
+    .map((item) => {
+      const meta = item.metadata!;
+      const issueErrors = item.issues.filter((issue) => issue.severity === 'error').length;
+      const issueWarnings = item.issues.filter((issue) => issue.severity === 'warning').length;
+      errors += issueErrors;
+      warnings += issueWarnings;
+      if (item.needsManualReview) needsManualReview += 1;
+      if (meta.column) byColumn[meta.column] = (byColumn[meta.column] ?? 0) + 1;
+      if (meta.source) bySource[meta.source] = (bySource[meta.source] ?? 0) + 1;
+      byYear[meta.year] = (byYear[meta.year] ?? 0) + 1;
+
+      const body = options.bodyFor?.(item) ?? '';
+      return {
+        id: meta.id,
+        title: meta.title,
+        column: meta.column,
+        source: meta.source,
+        year: meta.year,
+        slug: meta.slug,
+        originalName: item.originalName,
+        relativePath: item.relativePath,
+        canonicalPath: item.canonicalPath,
+        rawPath: item.rawPath,
+        sha256: item.sha256 ?? '',
+        bytes: item.bytes,
+        lines: body ? body.split('\n').length : 0,
+        snippet: extractSnippet(body),
+        issues: {
+          error: issueErrors,
+          warning: issueWarnings,
+          total: item.issues.length,
+          codes: [...new Set(item.issues.map((issue) => issue.code))].sort(),
+        },
+        needsManualReview: item.needsManualReview,
+        warnings: meta.warnings,
+      };
+    })
+    .sort((a, b) => a.id.localeCompare(b.id));
+
+  return {
+    schemaVersion: INDEX_VERSION,
+    generatedAt: options.generatedAt,
+    root: '.',
+    contentTimestamp: options.contentTimestamp,
+    counts: { documents: documents.length, needsManualReview, errors, warnings, byColumn, bySource, byYear },
+    documents,
+  };
+}
+
+/** Aggregate all content issues from completed batch items. */
