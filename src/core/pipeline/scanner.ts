@@ -36,3 +36,65 @@ export function hasAllowedExtension(name: string, extensions?: string[]): boolea
  * Scan the repository root for Markdown documents. Skips generated, VCS and
  * dependency directories by default; apply include/exclude filters to results.
  */
+export async function scanDocuments(options: ScanOptions): Promise<ScanResult> {
+  const policy = options.policy ?? loadErrorPolicy();
+  const filters = options.filters ?? {};
+  const skipDirs = options.skipDirs ?? DEFAULT_SKIP_DIRS;
+  const recursive = options.recursive ?? true;
+  const extensions = filters.extensions ?? policy.limits.allowedExtensions;
+  const errors: PipelineError[] = validateFilters(filters, policy);
+  const entries: ScanEntry[] = [];
+  let scanned = 0;
+
+  if (errors.length > 0) return { entries, errors, scanned, matched: 0 };
+
+  async function walk(dir: string, depth: number): Promise<void> {
+    let children;
+    try {
+      children = await readdir(dir, { withFileTypes: true });
+    } catch (error) {
+      errors.push(new PipelineError(
+        'E_WRITE_FAILED',
+        `Cannot read directory ${toRelativePosix(options.rootDir, dir)}`,
+        { path: toRelativePosix(options.rootDir, dir), step: 'scan', cause: (error as Error).message },
+        policy,
+      ));
+      return;
+    }
+
+    children.sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN'));
+    for (const child of children) {
+      if (child.isDirectory()) {
+        if (!recursive || skipDirs.has(child.name) || child.name.startsWith('.')) continue;
+        if (filters.maxDepth !== undefined && depth >= filters.maxDepth) continue;
+        await walk(join(dir, child.name), depth + 1);
+        continue;
+      }
+      if (!child.isFile() || !hasAllowedExtension(child.name, extensions)) continue;
+      const absolutePath = join(dir, child.name);
+      const relativePath = toRelativePosix(options.rootDir, absolutePath);
+      scanned += 1;
+      if (!matchesFilters(relativePath, filters)) continue;
+      try {
+        const info = await stat(absolutePath);
+        entries.push({
+          relativePath,
+          absolutePath,
+          size: info.size,
+          mtime: info.mtime.toISOString(),
+        });
+      } catch (error) {
+        errors.push(new PipelineError(
+          'E_WRITE_FAILED',
+          `Cannot stat document ${relativePath}`,
+          { path: relativePath, step: 'scan', cause: (error as Error).message },
+          policy,
+        ));
+      }
+    }
+  }
+
+  await walk(options.rootDir, 0);
+  entries.sort((a, b) => a.relativePath.localeCompare(b.relativePath, 'zh-Hans-CN'));
+  return { entries, errors, scanned, matched: entries.length };
+}
