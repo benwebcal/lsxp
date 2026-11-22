@@ -236,3 +236,14 @@ export async function runPipeline(options: BatchOptions = {}): Promise<BatchResu
     };
   }
 }
+
+/** True when a file already exists and contains the expected raw SHA-256 of its body. */
+async function readIfTextMatches(path: string, expectedSha256: string): Promise<boolean> {
+  try {
+    const text = await readFile(path, 'utf8');
+    const match = /^sha256: ([a-f0-9]{64})$/m.exec(text);
+    return match?.[1] === expectedSha256;
+  } catch {
+    return false;
+  }
+}
