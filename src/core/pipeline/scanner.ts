@@ -16,3 +16,23 @@ export interface ScanResult {
   matched: number;
 }
 
+export interface ScanOptions {
+  rootDir: string;
+  filters?: PipelineFilters;
+  policy?: ErrorPolicy;
+  skipDirs?: ReadonlySet<string>;
+  /** Recurse into subdirectories (default true). */
+  recursive?: boolean;
+}
+
+/** True when a filename has an allowed extension. */
+export function hasAllowedExtension(name: string, extensions?: string[]): boolean {
+  const allowed = extensions ?? loadErrorPolicy().limits.allowedExtensions;
+  const lower = name.toLowerCase();
+  return allowed.some((ext) => lower.endsWith(ext.toLowerCase()));
+}
+
+/**
+ * Scan the repository root for Markdown documents. Skips generated, VCS and
+ * dependency directories by default; apply include/exclude filters to results.
+ */
