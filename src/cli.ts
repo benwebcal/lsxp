@@ -126,13 +126,21 @@ async function main(argv: string[]): Promise<number> {
     return 2;
   }
 
-  const result = await migrate({ rootDir });
-  console.log(
-    `Migrated ${result.manifest.entries.length} document(s): ` +
-      `${result.rawWritten} raw archive file(s), ${result.canonicalWritten} canonical file(s). ` +
-      `Manifest: ${MANIFEST_PATH}`,
-  );
-  return 0;
+  const result = await runPipeline({
+    rootDir: args.rootDir,
+    mode: args.mode,
+    incremental: !args.full,
+    writeArtifacts: !args.reportOnly,
+    writeReports: true,
+    filters: {
+      include: args.include.length > 0 ? args.include : undefined,
+      exclude: args.exclude,
+      extensions: args.extensions,
+      maxDepth: args.maxDepth,
+    },
+  });
+  printBatchSummary(result);
+  return exitCodeForErrors(result.errors);
 }
 
 main(process.argv.slice(2)).then(
