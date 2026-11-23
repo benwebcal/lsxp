@@ -98,3 +98,9 @@ export async function scanDocuments(options: ScanOptions): Promise<ScanResult> {
   entries.sort((a, b) => a.relativePath.localeCompare(b.relativePath, 'zh-Hans-CN'));
   return { entries, errors, scanned, matched: entries.length };
 }
+
+/** Build the include pattern for a named directory (e.g. `--dir content/raw/2026`). */
+export function directoryFilter(directory: string): string {
+  const normalized = directory.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, '');
+  return normalized ? `${normalized}/**` : '**';
+}
