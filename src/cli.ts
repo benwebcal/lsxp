@@ -146,7 +146,9 @@ async function main(argv: string[]): Promise<number> {
 main(process.argv.slice(2)).then(
   (code) => process.exitCode = code,
   (error) => {
-    console.error((error as Error).message);
+    console.error(formatError(PipelineError.prototype instanceof Error
+      ? new PipelineError('E_UNEXPECTED', (error as Error).message)
+      : error as StructuredError));
     process.exitCode = 1;
   },
 );
