@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-import { migrate, verifyMigration } from './migrate.ts';
+import { loadErrorPolicy, formatError, exitCodeForErrors, PipelineError, type ExecutionMode, type StructuredError } from './core/errors.ts';
+import { runPipeline } from './core/pipeline/runner.ts';
+import { directoryFilter } from './core/pipeline/scanner.ts';
 import { MANIFEST_PATH } from './manifest.ts';
 
 async function main(argv: string[]): Promise<number> {
