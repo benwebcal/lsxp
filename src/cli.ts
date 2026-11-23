@@ -110,8 +110,19 @@ async function main(argv: string[]): Promise<number> {
     return 1;
   }
 
-  if (command !== 'migrate') {
-    console.error(`Unknown command: ${command}. Usage: cli.ts [migrate|check] [rootDir]`);
+  if (command === 'migrate') {
+    const result = await migrate({ rootDir: args.rootDir });
+    console.log(
+      `Migrated ${result.manifest.entries.length} document(s): ` +
+        `${result.rawWritten} raw archive file(s), ${result.canonicalWritten} canonical file(s). ` +
+        `Manifest: ${MANIFEST_PATH}`,
+    );
+    return 0;
+  }
+
+  if (command !== 'batch') {
+    console.error(formatError(new PipelineError('E_UNKNOWN_COMMAND', `Unknown command: ${command}`, { command })));
+    console.error('Usage: cli.ts [batch|migrate|check] [rootDir] [--dry-run|--fail-fast|--continue-on-error] [--file <glob>] [--dir <path>] [--exclude <glob>] [--ext <list>] [--max-depth <n>] [--full] [--report-only]');
     return 2;
   }
 
