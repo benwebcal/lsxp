@@ -99,7 +99,7 @@ async function main(argv: string[]): Promise<number> {
   const { command, args } = parsed;
 
   if (command === 'check') {
-    const errors = await verifyMigration(rootDir);
+    const errors = await verifyMigration(args.rootDir);
     if (errors.length === 0) {
       console.log(`OK: ${MANIFEST_PATH} and all archived/canonical documents verified.`);
       return 0;
