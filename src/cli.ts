@@ -91,8 +91,12 @@ function printBatchSummary(result: Awaited<ReturnType<typeof runPipeline>>): voi
 }
 
 async function main(argv: string[]): Promise<number> {
-  const command = argv[0] ?? 'migrate';
-  const rootDir = argv[1] ?? process.cwd();
+  const parsed = parseArgs(argv);
+  if ('error' in parsed) {
+    console.error(parsed.error);
+    return 2;
+  }
+  const { command, args } = parsed;
 
   if (command === 'check') {
     const errors = await verifyMigration(rootDir);
