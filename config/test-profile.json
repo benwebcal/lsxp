@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "name": "lsxp-regression-profile",
+  "description": "Deterministic test profile for unit and integration fixtures. Never use for production migration.",
+  "fixturesDir": "tests/fixtures",
+  "presets": {
+    "minimal": {
+      "documents": 2,
+      "allowDuplicates": false,
+      "allowCorrupt": false,
+      "expectedExitCode": 0
+    },
+    "duplicate": {
+      "documents": 3,
+      "allowDuplicates": true,
+      "allowCorrupt": false,
+      "expectedExitCode": 0
+    },
+    "corrupt": {
+      "documents": 2,
+      "allowDuplicates": false,
+      "allowCorrupt": true,
+      "expectedExitCode": 1
+    }
+  },
+  "assertions": {
+    "requireStableSlugs": true,
+    "requireManifestConsistency": true,
+    "requireChecksumIntegrity": true,
+    "requireReadonlyRawArchive": true,
+    "requireDeterministicOrdering": true
+  },
+  "cli": {
+    "defaultMode": "dry-run",
+    "forbiddenModesInFixtures": ["fail-fast", "continue-on-error"],
+    "knownCommands": ["migrate", "check"],
+    "expectedErrorExitCode": 2
+  }
+}
