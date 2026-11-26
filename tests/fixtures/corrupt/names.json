@@ -1,0 +1,14 @@
+{
+  "documents": [
+    {
+      "originalName": "{2026百度锁定：盛源国际-Welcome大厅-诚海财经.md",
+      "encoding": "utf8-bom-crlf",
+      "note": "BOM + CRLF + repeated promotional lines + malformed URL"
+    },
+    {
+      "originalName": "{2026百科天鏡：彩神8购彩-彩票平台-快手美妆.md",
+      "encoding": "invalid-utf8",
+      "note": "Invalid UTF-8 byte sequence 0xFF 0xFE plus U+FFFD replacement character"
+    }
+  ]
+}
