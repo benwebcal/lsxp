@@ -143,3 +143,39 @@ Generated paths follow these rules:
 - Every canonical document carries YAML frontmatter with `schema_version`, `original_name`, `canonical_name`, `title`, `year`, `column`, `source`, `slug`, `sha256`, `normalized_sha256`, `status`, `updated_at`.
 - Directories `.git`, `.lsxp-stage`, `config`, `content`, `node_modules`, `reports`, `src`, `tests` are skipped by default during scanning; set `--dir` explicitly when you want to inspect archived content.
 
+## 4. Error codes and exit status
+
+Exit codes are grouped by category (see `config/error-policy.json` and [docs/error-codes.md](docs/error-codes.md)):
+
+| Exit code | Category | Meaning |
+| --- | --- | --- |
+| `0` | success | No structured errors; documents may still need manual review. |
+| `1` | unexpected | Unhandled pipeline failure (`E_UNEXPECTED`). |
+| `2` | validation | Invalid filename, year, column, source, or unknown CLI command/option. |
+| `3` | conflict | Duplicate ID/name, output path collision, forbidden or overlong path. |
+| `4` | integrity | Manifest load failure, missing/corrupted raw archive, canonical mismatch. |
+| `5` | io | Filesystem write/commit or source cleanup failure. |
+| `6` | config | Invalid or unparseable configuration/policy file (`E_INVALID_CONFIG`). |
+
+CLI errors are printed as `[E_CODE] message (key=value, ...)`; a bad option or unknown command exits with `2`. For a batch, the process exit code is the highest exit code among recorded structured errors. Full catalog: 20 codes from `E_INVALID_FILENAME` to `E_UNEXPECTED`, plus content-level issue codes such as `E_ENCODING_BOM`, `E_OBSCURED_URL` and `E_BOILERPLATE` reported in `reports/issues.json`.
+
+## 5. Common repair workflows
+
+### 5.1 Invalid CLI option or unknown command
+
+Symptom: `Unknown option: --foo` or `[E_UNKNOWN_COMMAND] Unknown command: ...` with exit `2`.
+Fix: run `node src/cli.ts` with a valid command (`batch`, `migrate`, `check`) and options from the table above. Unknown commands also print the usage line.
+
+### 5.2 Filename validation failures (`E_INVALID_FILENAME`, `E_INVALID_YEAR`, `E_INVALID_COLUMN`, `E_MISSING_SOURCE`, `E_INVALID_SOURCE`)
+
+Symptom: exit `2`, error context contains `originalName` and `index`.
+Fix:
+1. Confirm the legacy name starts with `{YYYY` and ends with `-<source>.md`.
+2. Keep the column between 2 and 12 characters and the source between 2 and 32 characters (see `config/error-policy.json` → `limits`).
+3. Run `node src/cli.ts batch . --file '<problem-name>' --dry-run` to verify a single document before re-running the full batch.
+
+### 5.3 Path conflicts and duplicates (`E_DUPLICATE_ID`, `E_PATH_CONFLICT`, `E_FILENAME_TOO_LONG`, `E_INVALID_PATH`)
+
+Symptom: exit `3`.
+Fix: check `reports/batch-report.json` for the two conflicting `originalName` values; do not delete raw archives. Rename or disambiguate the source filenames (or adjust the collision suffix in `config/naming-rules.json`), then re-run `--dry-run` followed by `--fail-fast`.
+
