@@ -179,3 +179,52 @@ Fix:
 Symptom: exit `3`.
 Fix: check `reports/batch-report.json` for the two conflicting `originalName` values; do not delete raw archives. Rename or disambiguate the source filenames (or adjust the collision suffix in `config/naming-rules.json`), then re-run `--dry-run` followed by `--fail-fast`.
 
+### 5.4 Integrity failures (`E_MANIFEST_LOAD_FAILED`, `E_MANIFEST_DISK_MISMATCH`, `E_RAW_MISSING`, `E_CHECKSUM_MISMATCH`, `E_CANONICAL_MISSING`, `E_CANONICAL_TRACEABILITY`)
+
+Symptom: `node src/cli.ts check .` exits with `4` and lists offending paths.
+Fix:
+1. Raw archives are immutable. Restore the original file from backup if missing (`E_RAW_MISSING`) or if its digest differs (`E_CHECKSUM_MISMATCH`); investigate tampering before overwriting a mismatched digest.
+2. If raw archives are intact but canonical documents are missing or lack `original_name` / `sha256` frontmatter, re-run `node src/cli.ts migrate .` to regenerate them from the raw archive.
+3. If `config/content-manifest.json` is unparseable, restore it or regenerate with `migrate`; validate JSON syntax and `schemaVersion: 1`.
+
+### 5.5 Content issues requiring manual review
+
+Symptom: batch exits `0` but prints `Manual repair checklist: N document(s) -> reports/manual-review.md`.
+Fix: open `reports/manual-review.md` and `reports/issues.json`, address flagged lines (BOM, mixed newlines, invalid UTF-8, empty body, duplicate lines, malformed/disallowed/obscured links, boilerplate), then re-run `node src/cli.ts batch . --full --fail-fast`. Never hand-edit `content/raw/` to fix content issues; fix the upstream source and re-archive deliberately.
+
+### 5.6 Config errors (`E_INVALID_CONFIG`)
+
+Symptom: exit `6` or a `validate*Rules` throw on startup.
+Fix: compare your JSON against `config/example.json` and the existing `config/*.json` files; check `schemaVersion: 1`, required keys and numeric bounds. See [docs/migration-guide.md](docs/migration-guide.md) for config schema changes across milestones.
+
+## 6. Programmatic usage
+
+```ts
+import { runPipeline } from './src/core/pipeline/runner.ts';
+import { loadErrorPolicy, formatError } from './src/core/errors.ts';
+
+const result = await runPipeline({
+  rootDir: process.cwd(),
+  mode: 'dry-run',
+  incremental: true,
+  policy: loadErrorPolicy(),
+});
+
+console.log(result.counts, result.needsManualReview);
+for (const error of result.errors) console.error(formatError(error));
+```
+
+`src/core/index.ts` re-exports naming and metadata schema APIs; `src/core/pipeline/index.ts` re-exports the batch pipeline modules.
+
+## 7. Testing and further reading
+
+```bash
+npm test                 # node --test tests/*.test.ts
+node --test tests/normalize.test.ts
+```
+
+- [CONTRIBUTING.md](CONTRIBUTING.md) — development workflow, test conventions and review checklist.
+- [CHANGELOG.md](CHANGELOG.md) — milestone-by-milestone changes, breaking changes and migration steps.
+- [docs/migration-guide.md](docs/migration-guide.md) — detailed upgrade procedures between milestones.
+- [docs/error-codes.md](docs/error-codes.md) — complete structured error and content issue reference.
+- [config/example.json](config/example.json) — annotated configuration starting point.
