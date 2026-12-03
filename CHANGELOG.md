@@ -92,3 +92,34 @@ Format: `Added` / `Changed` / `Fixed` / `Removed` / **Breaking** with explicit m
 
 ---
 
+## Milestone 3 — 清单与不可变原始归档 (2026-12-10)
+
+### Added
+- `src/manifest.ts` with `buildManifestEntry`, `buildManifest`, `validateManifest`, `loadManifest`, `writeManifest` and `countByStatus`.
+- `config/content-manifest.json` (`schemaVersion: 1`) storing `originalName`, `rawPath`, `canonicalPath`, `sha256`, `bytes`, metadata and status per document.
+- Read-only raw archive at `content/raw/<year>/<originalName>` and canonical traceability frontmatter.
+
+### Changed
+- `migrate` copies root files into `content/raw/<year>/`, removes the root originals and renders canonical documents from the raw bytes.
+
+### Breaking
+- **Root Markdown documents are moved**, not copied, by `migrate`. Re-running with an empty root regenerates canonical documents from `content/raw/` instead of re-archiving.
+- **Raw archive files are immutable** (`chmod 0o444` where supported) and SHA-256 checked; editing them causes `E_CHECKSUM_MISMATCH` on `check`.
+
+### Migration steps
+1. Run `npm run check` before any maintenance on archived files.
+2. To fix document content, update the upstream source and re-archive deliberately; do not edit `content/raw/`.
+3. Restore missing/corrupted raw files from backup, then re-run `npm run migrate` to regenerate canonical documents.
+
+---
+
+## Milestone 2 — 规范化、编码与命名规则 (2026-12-10)
+
+### Added
+- `config/naming-rules.json` and `config/validation-rules.json` with `schemaVersion: 1`.
+- `src/core/filename-normalizer.ts`, `metadata-schema.ts`, `encoding.ts`, `validation-rules.ts`, `validators.ts` and `src/normalize.ts`.
+- Stable 12-character document IDs, bounded lowercase ASCII slugs, collision suffixes and UTF-8/BOM/LF normalization.
+
+### Changed
+- Canonical filenames follow `{year}-{slug}-{id}.md` with a `-2`, `-3`, … suffix on collisions.
+
