@@ -62,3 +62,33 @@ Format: `Added` / `Changed` / `Fixed` / `Removed` / **Breaking** with explicit m
 ### Changed
 - Batch CLI (`node src/cli.ts batch [rootDir]`) gained `--file`, `--dir`, `--exclude`, `--ext`, `--max-depth`, `--full`, `--report-only` and mode flags.
 
+### Breaking
+- **Default batch mode is `fail-fast`**: any preflight/commit error aborts the batch without writing index or reports. Use `--continue-on-error` to commit valid items, or `--dry-run` to audit without writes.
+- **Default scanning is incremental**: unchanged raw/canonical pairs are skipped unless `--full` is passed.
+
+### Migration steps
+1. Replace ad-hoc one-off scripts with `node src/cli.ts batch . --dry-run` before any write operation.
+2. If downstream tooling expects a fresh index report on every run, add `--full`.
+3. Consume `content/index.json` instead of scanning raw Markdown directories directly.
+
+---
+
+## Milestone 4 — 命令行入口与迁移校验 (2026-12-10)
+
+### Added
+- `src/cli.ts` with `batch`, `migrate` and `check` commands and positional `rootDir` support.
+- `npm run migrate` and `npm run check` scripts in `package.json`.
+- `verifyMigration` and `checkOnly` mode in `src/migrate.ts`.
+
+### Changed
+- `migrate` prints a summary of manifest entries plus raw/canonical write counts.
+
+### Breaking
+- **CLI invocation changed** to `node src/cli.ts <command> [rootDir] [options]`. Calling `src/migrate.ts` directly with positional arguments is no longer the supported entry point.
+
+### Migration steps
+1. Change `node src/migrate.ts` to `node src/cli.ts migrate .`.
+2. Add `node src/cli.ts check .` to CI or release verification before publishing the archive.
+
+---
+
