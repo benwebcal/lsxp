@@ -37,3 +37,57 @@ node src/cli.ts check .
 
 `npm run check` is an alias for `node src/cli.ts check` and `npm run migrate` for `node src/cli.ts migrate`.
 
+### Command reference
+
+```
+node src/cli.ts <command> [rootDir] [options]
+```
+
+Commands:
+
+| Command | Description |
+| --- | --- |
+| `batch` (default) | Scan → clean → validate → normalize → commit → index over `rootDir`. |
+| `migrate` | Move root Markdown files into `content/raw/<year>/`, generate canonical documents and `config/content-manifest.json`. Safe to re-run: regenerates canonicals from the immutable raw archive when the root is empty. |
+| `check` | Verify `config/content-manifest.json`, raw archive SHA-256 digests and canonical traceability metadata. Read-only. |
+
+Options:
+
+| Option | Applies to | Description |
+| --- | --- | --- |
+| `--dry-run` | `batch` | Full validation and plan without writes; `status` stays `planned`. |
+| `--fail-fast` | `batch` | Default mode. Preflight/commit only when all steps are valid; stops at the first error. |
+| `--continue-on-error` | `batch` | Skip invalid items, record structured errors, commit valid items. |
+| `--file <glob>` | `batch` | Include only paths matching the pattern (repeatable). |
+| `--dir <path>` | `batch` | Include only files below a directory (repeatable). |
+| `--exclude <glob>` | `batch` | Exclude matching paths (repeatable). |
+| `--ext <list>` | `batch` | Comma-separated extension allow-list, e.g. `--ext .md`. |
+| `--max-depth <n>` | `batch` | Maximum recursion depth from `rootDir`. |
+| `--full` | `batch` | Disable incremental skipping; recompute and rewrite changed artifacts. |
+| `--report-only` | `batch` | Run the pipeline but suppress document artifact writes (reports are still written). |
+
+### Command examples
+
+```bash
+# Preview a single document, no writes
+node src/cli.ts batch . --file '{2026百度锁定：*.md' --dry-run
+
+# Restrict to one directory, exclude a prefix, cap recursion
+node src/cli.ts batch . --dir content/raw/2026 --exclude '*Welcome*' --max-depth 2 --fail-fast
+
+# Commit valid documents while collecting structured errors for the rest
+node src/cli.ts batch . --continue-on-error
+
+# Force regeneration of index and canonical artifacts
+node src/cli.ts batch . --full --fail-fast
+
+# Generate reports only (useful for auditing an existing tree)
+node src/cli.ts batch . --report-only --continue-on-error
+
+# Migrate and then verify the archive
+node src/cli.ts migrate .
+node src/cli.ts check .
+```
+
+Pass a different repository root as the positional argument, e.g. `node src/cli.ts batch ./fixture-copy --dry-run`. Config files are always loaded from the package `config/` directory, so they are shared across target roots.
+
