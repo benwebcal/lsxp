@@ -123,3 +123,36 @@ Format: `Added` / `Changed` / `Fixed` / `Removed` / **Breaking** with explicit m
 ### Changed
 - Canonical filenames follow `{year}-{slug}-{id}.md` with a `-2`, `-3`, … suffix on collisions.
 
+### Breaking
+- **Legacy filenames are no longer used as canonical names**: downstream references must switch from `{2026...}.md` to `content/canonical/<year>/<year>-<slug>-<id>.md` and resolve through `original_name` in frontmatter or `content/index.json`.
+
+### Migration steps
+1. Replace direct links to legacy filenames with canonical paths from `config/content-manifest.json`.
+2. Validate custom config overrides against `config/example.json` (`schemaVersion` must be `1`).
+
+---
+
+## Milestone 1 — 基线骨架与测试框架 (2026-12-10)
+
+### Added
+- `package.json` (`"type": "module"`, Node `>= 22.6.0`, `npm test` using `node --test tests/*.test.ts`).
+- Initial core module skeletons, `src/types.ts` and baseline unit tests.
+
+### Breaking
+- None (initial baseline).
+
+### Migration steps
+- None.
+
+---
+
+## Upgrade quick reference
+
+| From → To | Required action |
+| --- | --- |
+| M1 → M2 | Switch consumers to canonical filenames; validate config schemas (`schemaVersion: 1`). |
+| M2 → M3 | Treat `content/raw/` as immutable; use `config/content-manifest.json` for SHA-256 and path lookup. |
+| M3 → M4 | Invoke `node src/cli.ts migrate/check`; add `check` to CI. |
+| M4 → M5 | Use `batch` with explicit mode; consume `content/index.json` and `reports/*`; add `--full` if fresh reports are required. |
+| M5 → M6 | Handle category exit codes `2`–`6` and `[E_...]` structured errors; use `loadErrorPolicy().limits`. |
+| M6 → M7 | No code changes; read `README.md`, `docs/migration-guide.md`, `docs/error-codes.md` and `CONTRIBUTING.md`. |
