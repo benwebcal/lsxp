@@ -29,3 +29,36 @@ Format: `Added` / `Changed` / `Fixed` / `Removed` / **Breaking** with explicit m
 
 ---
 
+## Milestone 6 — 边界校验、错误处理与回归测试 (2026-12-10)
+
+### Added
+- Structured error policy (`config/error-policy.json`) with 20 stable error codes, categories (`validation`, `conflict`, `integrity`, `io`, `config`, `unexpected`), severity, hints and exit-code mapping.
+- `PipelineError`, `formatError`, `toPipelineError`, `isErrorCode` and `exitCodeForErrors` in `src/core/errors.ts`.
+- Boundary validation for filenames, years, columns, sources, relative paths and filter options (`validateFilters`, `checkScanPath`, `validateDocumentName`, `validateRelativePath`).
+- Deterministic test fixtures under `tests/fixtures/{minimal,duplicate,corrupt}` and `config/test-profile.json`.
+
+### Changed
+- CLI error paths now emit `[E_CODE] message (context)` and derive process exit status from the worst recorded error code.
+
+### Breaking
+- **Exit codes changed**: any script that assumed `0`/`1` only must now handle `2` (validation), `3` (conflict), `4` (integrity), `5` (io) and `6` (config). See `docs/error-codes.md`.
+- **Error output format changed**: machine-readable `E_*` codes replaced free-form error strings on stderr.
+
+### Migration steps
+1. Update wrapper scripts to inspect the category exit code rather than only non-zero status.
+2. Parse `[E_...]` prefixes or consume `StructuredError` from `runPipeline().errors` instead of matching prose.
+3. Replace hardcoded filename limits with `loadErrorPolicy().limits`.
+
+---
+
+## Milestone 5 — 批处理管线与索引报告 (2026-12-10)
+
+### Added
+- `src/core/pipeline/runner.ts` (`runPipeline`) implementing scan → clean → validate → normalize → commit → index.
+- `src/core/pipeline/scanner.ts`, `filters.ts`, `cleaner.ts`, `fs.ts`, `indexer.ts`, `types.ts` and barrel `index.ts`.
+- Generated artifacts: `content/index.json`, `reports/batch-report.json`, `reports/issues.json`, `reports/manual-review.md`.
+- Execution modes `dry-run`, `fail-fast`, `continue-on-error` and incremental writes keyed on canonical raw SHA-256.
+
+### Changed
+- Batch CLI (`node src/cli.ts batch [rootDir]`) gained `--file`, `--dir`, `--exclude`, `--ext`, `--max-depth`, `--full`, `--report-only` and mode flags.
+
