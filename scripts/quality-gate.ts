@@ -65,3 +65,70 @@ export interface QualityGateReport {
   summary: { passed: number; failed: number; skipped: number };
   written?: string[];
 }
+
+export interface QualityGateOptions {
+  rootDir?: string;
+  configPath?: string;
+  config?: QualityGateConfig;
+  /** Override config checks (used by tests for fast targeted runs). */
+  checks?: Partial<QualityGateConfig['checks']>;
+  /** Skip test execution while still checking formatting/config/manifest. */
+  skipTests?: boolean;
+  /** Write reports/quality-gate.json and reports/quality-gate.md. */
+  writeReports?: boolean;
+}
+
+export function validateQualityGateConfig(value: unknown): QualityGateConfig {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('Quality gate config must be an object');
+  }
+  const raw = value as Partial<QualityGateConfig>;
+  if (raw.schemaVersion !== 1) throw new Error(`Unsupported quality gate schemaVersion: ${String(raw.schemaVersion)}`);
+  if (!raw.release || typeof raw.release.version !== 'string' || typeof raw.release.baselineDate !== 'string' ||
+      typeof raw.release.manifestPath !== 'string' || raw.release.manifestSchemaVersion !== 1 ||
+      !Number.isInteger(raw.release.expectedDocumentCount) || (raw.release.expectedDocumentCount as number) < 0) {
+    throw new Error('Quality gate release baseline is incomplete');
+  }
+  const format = validateFormatConfig(raw.format);
+  if (!raw.checks || typeof raw.checks !== 'object') throw new Error('Quality gate checks are required');
+  if (!raw.reports || typeof raw.reports.qualityGatePath !== 'string' ||
+      typeof raw.reports.summaryPath !== 'string' || typeof raw.reports.dir !== 'string' ||
+      typeof raw.reports.tempPrefix !== 'string' ||
+      !Number.isInteger(raw.reports.maxLogLines) || (raw.reports.maxLogLines as number) < 1) {
+    throw new Error('Quality gate reports configuration is incomplete');
+  }
+  return { ...raw, format, checks: { ...raw.checks }, reports: { ...raw.reports } } as QualityGateConfig;
+}
+
+export async function loadQualityGateConfig(rootDir: string, configPath = 'config/quality-gate.json'): Promise<QualityGateConfig> {
+  const text = await readFile(join(rootDir, configPath), 'utf8');
+  return validateQualityGateConfig(JSON.parse(text) as unknown);
+}
+
+/** Run a child process and capture bounded stdout/stderr without shell interpolation. */
+export function runCommand(
+  command: string,
+  args: string[],
+  cwd: string,
+): Promise<{ code: number; output: string; durationMs: number }> {
+  const started = Date.now();
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    const output: string[] = [];
+    let pending = 2;
+    const collect = (chunk: Buffer): void => {
+      output.push(chunk.toString('utf8'));
+    };
+    const done = (): void => {
+      pending -= 1;
+      if (pending === 0) {
+        resolve({ code: child.exitCode ?? 1, output: output.join('').trim(), durationMs: Date.now() - started });
+      }
+    };
+    child.stdout.on('data', collect);
+    child.stderr.on('data', collect);
+    child.stdout.on('end', done);
+    child.stderr.on('end', done);
+    child.on('error', reject);
+  });
+}
