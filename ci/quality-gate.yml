@@ -1,0 +1,9 @@
+# Generic CI quality gate for lsxp-content-archive (v1.0 baseline).
+# Runs on push, pull request and manual release dispatch with zero dependencies.
+name: Quality Gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
