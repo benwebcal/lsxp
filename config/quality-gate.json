@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "description": "Frozen v1.0 baseline for CI quality gates: deterministic formatting, config validation, integrity checks, unit tests and report generation.",
+  "release": {
+    "version": "1.0.0",
+    "baselineDate": "2026-12-19",
+    "status": "frozen",
+    "manifestPath": "config/content-manifest.json",
+    "manifestSchemaVersion": 1,
+    "expectedDocumentCount": 502
+  },
+  "format": {
+    "extensions": [".ts", ".mjs", ".json"],
+    "directories": ["src", "tests", "config", "scripts"],
+    "exclude": ["tests/fixtures", "config/content-manifest.json"],
+    "requireFinalNewline": true,
+    "forbidTrailingWhitespace": true,
+    "tabWidth": 2
+  },
+  "checks": {
+    "format": true,
+    "config": true,
+    "manifest": true,
+    "tests": true,
+    "reports": true
+  },
+  "reports": {
+    "dir": "reports",
+    "qualityGatePath": "reports/quality-gate.json",
+    "summaryPath": "reports/quality-gate.md",
+    "maxLogLines": 20,
+    "tempPrefix": ".lsxp-quality-gate-"
+  }
+}
