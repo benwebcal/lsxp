@@ -132,3 +132,51 @@ export function runCommand(
     child.on('error', reject);
   });
 }
+
+async function timedCheck(
+  name: string,
+  enabled: boolean,
+  fn: () => Promise<{ ok: boolean; details: string; log: string[] }>,
+): Promise<GateCheck> {
+  if (!enabled) return { name, status: 'skipped', durationMs: 0, details: 'disabled', log: [] };
+  const started = Date.now();
+  const result = await fn();
+  return {
+    name,
+    status: result.ok ? 'pass' : 'fail',
+    durationMs: Date.now() - started,
+    details: result.details,
+    log: result.log,
+  };
+}
+
+/** Render the human-readable quality gate summary with bounded log lines. */
+export function renderQualityGateSummary(report: QualityGateReport, maxLogLines = 20): string {
+  const lines = [
+    `# Quality Gate — ${report.release} (${report.baselineDate})`,
+    '',
+    `Status: **${report.status.toUpperCase()}**`,
+    `Generated: ${report.generatedAt}`,
+    `Duration: ${report.durationMs} ms`,
+    `Checks: ${report.summary.passed} passed, ${report.summary.failed} failed, ${report.summary.skipped} skipped`,
+    '',
+    '| Check | Status | Duration (ms) | Details |',
+    '| --- | --- | ---: | --- |',
+  ];
+  for (const check of report.checks) {
+    lines.push(`| ${check.name} | ${check.status} | ${check.durationMs} | ${check.details.replace(/\|/g, '\\|')} |`);
+  }
+  const failed = report.checks.filter((check) => check.status === 'fail');
+  if (failed.length > 0) {
+    lines.push('', '## Failure details');
+    for (const check of failed) {
+      lines.push('', `### ${check.name}`, '');
+      for (const entry of check.log.slice(0, maxLogLines)) lines.push(`- ${entry}`);
+      if (check.log.length > maxLogLines) lines.push(`- ... and ${check.log.length - maxLogLines} more`);
+    }
+  }
+  lines.push('');
+  return lines.join('\n');
+}
+
+/** Execute the full CI quality gate. */
