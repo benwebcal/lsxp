@@ -180,3 +180,112 @@ export function renderQualityGateSummary(report: QualityGateReport, maxLogLines 
 }
 
 /** Execute the full CI quality gate. */
+export async function runQualityGate(options: QualityGateOptions = {}): Promise<QualityGateReport> {
+  const started = Date.now();
+  const rootDir = (options.rootDir ?? process.cwd()).replace(/\\/g, '/').replace(/\/+$/, '');
+  const config = options.config ?? await loadQualityGateConfig(rootDir);
+  const checks = { ...config.checks, ...options.checks };
+  const logLimit = config.reports.maxLogLines;
+  const generatedAt = new Date().toISOString();
+  const tempDir = await mkdtemp(join(tmpdir(), config.reports.tempPrefix));
+
+  try {
+    const gateChecks: GateCheck[] = [];
+
+    gateChecks.push(await timedCheck('format', checks.format, async () => {
+      const result = await checkFormat(rootDir, config.format);
+      const log = formatViolationsLog(result.violations, logLimit);
+      return {
+        ok: result.violations.length === 0,
+        details: `${result.checked} file(s) checked, ${result.violations.length} violation(s)`,
+        log,
+      };
+    }));
+
+    gateChecks.push(await timedCheck('config', checks.config, async () => {
+      const errors: string[] = [];
+      const configFiles = ['error-policy.json', 'naming-rules.json', 'validation-rules.json', 'test-profile.json', 'quality-gate.json'];
+      for (const file of configFiles) {
+        try {
+          const text = await readFile(join(rootDir, 'config', file), 'utf8');
+          const parsed = JSON.parse(text) as unknown;
+          if (file === 'error-policy.json') validateErrorPolicy(parsed);
+          else if (file === 'naming-rules.json') validateNamingRules(parsed);
+          else if (file === 'validation-rules.json') validateValidationRules(parsed);
+          else if (file === 'quality-gate.json') validateQualityGateConfig(parsed);
+          else if (!parsed || typeof parsed !== 'object') throw new Error('expected JSON object');
+        } catch (error) {
+          errors.push(`config/${file}: ${(error as Error).message}`);
+        }
+      }
+      return {
+        ok: errors.length === 0,
+        details: `${configFiles.length} config file(s) validated, ${errors.length} error(s)`,
+        log: errors.slice(0, logLimit),
+      };
+    }));
+
+    gateChecks.push(await timedCheck('manifest', checks.manifest, async () => {
+      const errors: string[] = [];
+      try {
+        const text = await readFile(join(rootDir, config.release.manifestPath), 'utf8');
+        const manifest = validateManifest(JSON.parse(text) as unknown);
+        const baseline = config.release.expectedDocumentCount;
+        if (manifest.entries.length !== baseline) {
+          errors.push(`Expected ${baseline} manifest entries, found ${manifest.entries.length}`);
+        }
+        const integrity = await verifyMigration(rootDir);
+        errors.push(...integrity);
+        return {
+          ok: errors.length === 0,
+          details: `${manifest.entries.length} entry(s), ${integrity.length} integrity error(s)`,
+          log: errors.slice(0, logLimit),
+        };
+      } catch (error) {
+        errors.push((error as Error).message);
+        return { ok: false, details: 'manifest load or validation failed', log: errors };
+      }
+    }));
+
+    gateChecks.push(await timedCheck('tests', checks.tests && !options.skipTests, async () => {
+      const command = await runCommand(process.execPath, ['--test', 'tests/*.test.ts'], rootDir);
+      const log = command.output.split(/\r?\n/).filter(Boolean).slice(-logLimit);
+      const summary = command.output.match(/^ℹ tests (\d+)\nℹ suites .*\nℹ pass (\d+)\nℹ fail (\d+)/m);
+      return {
+        ok: command.code === 0,
+        details: summary ? `${summary[2]}/${summary[1]} passed, ${summary[3]} failed` : `node --test exited ${command.code}`,
+        log: command.code === 0 ? [] : log,
+      };
+    }));
+
+    const report: QualityGateReport = {
+      schemaVersion: 1,
+      release: config.release.version,
+      baselineDate: config.release.baselineDate,
+      generatedAt,
+      rootDir,
+      status: gateChecks.every((check) => check.status !== 'fail') ? 'pass' : 'fail',
+      durationMs: Date.now() - started,
+      checks: gateChecks,
+      summary: {
+        passed: gateChecks.filter((c) => c.status === 'pass').length,
+        failed: gateChecks.filter((c) => c.status === 'fail').length,
+        skipped: gateChecks.filter((c) => c.status === 'skipped').length,
+      },
+    };
+
+    if (checks.reports && options.writeReports !== false) {
+      const reportDir = join(rootDir, config.reports.dir);
+      await mkdir(reportDir, { recursive: true });
+      const jsonPath = join(rootDir, config.reports.qualityGatePath);
+      const mdPath = join(rootDir, config.reports.summaryPath);
+      await writeFile(jsonPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
+      await writeFile(mdPath, renderQualityGateSummary(report, logLimit), 'utf8');
+      report.written = [posix.normalize(config.reports.qualityGatePath), posix.normalize(config.reports.summaryPath)];
+    }
+
+    return report;
+  } finally {
+    await rm(tempDir, { recursive: true, force: true });
+  }
+}
