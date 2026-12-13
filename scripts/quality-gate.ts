@@ -289,3 +289,25 @@ export async function runQualityGate(options: QualityGateOptions = {}): Promise<
     await rm(tempDir, { recursive: true, force: true });
   }
 }
+
+/** CLI entry point (only executed when invoked directly). */
+const isDirect = process.argv[1] && posix.normalize(process.argv[1].replace(/\\/g, '/')).endsWith('/scripts/quality-gate.ts');
+if (isDirect) {
+  const args = process.argv.slice(2);
+  const skipTests = args.includes('--skip-tests');
+  const rootDir = args.find((arg) => !arg.startsWith('--')) ?? process.cwd();
+  runQualityGate({ rootDir, skipTests }).then(
+    (report) => {
+      for (const check of report.checks) {
+        console.log(`[${check.status.toUpperCase()}] ${check.name}: ${check.details} (${check.durationMs} ms)`);
+        for (const line of check.log) console.error(`  - ${line}`);
+      }
+      console.log(`Quality gate ${report.status.toUpperCase()} (${report.summary.passed} passed, ${report.summary.failed} failed) in ${report.durationMs} ms`);
+      process.exitCode = report.status === 'pass' ? 0 : 1;
+    },
+    (error) => {
+      console.error(`[E_INVALID_CONFIG] ${(error as Error).message}`);
+      process.exitCode = 6;
+    },
+  );
+}
