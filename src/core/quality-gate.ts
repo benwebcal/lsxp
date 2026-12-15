@@ -96,3 +96,25 @@ export async function collectFormatFiles(rootDir: string, config: FormatConfig):
   }
   return [...new Set(files)].sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'));
 }
+
+/** Inspect a single UTF-8 file for deterministic formatting violations. */
+export function checkFileFormat(relativePath: string, text: string, config: FormatConfig): FormatViolation[] {
+  const violations: FormatViolation[] = [];
+  if (text.includes('\r\n') || text.includes('\r')) {
+    violations.push({ path: relativePath, line: 1, rule: 'crlf', message: 'CRLF or CR line endings found; use LF' });
+  }
+  const lines = text.split('\n');
+  if (lines.length > 1 && lines[lines.length - 1] === '') lines.pop();
+  if (config.requireFinalNewline && !text.endsWith('\n')) {
+    violations.push({ path: relativePath, line: lines.length, rule: 'final-newline', message: 'Missing final newline' });
+  }
+  for (const [index, line] of lines.entries()) {
+    if (config.forbidTrailingWhitespace && /[ \t]+$/.test(line)) {
+      violations.push({ path: relativePath, line: index + 1, rule: 'trailing-whitespace', message: 'Trailing whitespace' });
+    }
+    if (/^\t/.test(line)) {
+      violations.push({ path: relativePath, line: index + 1, rule: 'tab-indent', message: 'Tab indentation found' });
+    }
+  }
+  return violations;
+}
