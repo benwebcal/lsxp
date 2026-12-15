@@ -118,3 +118,23 @@ export function checkFileFormat(relativePath: string, text: string, config: Form
   }
   return violations;
 }
+
+/** Check all candidate files under rootDir without modifying them. */
+export async function checkFormat(rootDir: string, config: FormatConfig): Promise<FormatCheckResult> {
+  const files = await collectFormatFiles(rootDir, config);
+  const violations: FormatViolation[] = [];
+  for (const file of files) {
+    const text = await readFile(join(rootDir, file), 'utf8');
+    violations.push(...checkFileFormat(file, text, config));
+  }
+  return { checked: files.length, violations };
+}
+
+/** Render a concise, bounded log of formatting violations. */
+export function formatViolationsLog(violations: FormatViolation[], maxLines = 20): string[] {
+  const lines = violations.map((v) => `${v.path}:${v.line} [${v.rule}] ${v.message}`);
+  if (lines.length > maxLines) {
+    return [...lines.slice(0, maxLines), `... and ${lines.length - maxLines} more format violation(s)`];
+  }
+  return lines;
+}
