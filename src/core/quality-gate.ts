@@ -56,3 +56,43 @@ export function validateFormatConfig(value: unknown): FormatConfig {
   }
   return { ...raw } as FormatConfig;
 }
+
+/** True when a POSIX relative path is excluded by a directory or exact-file prefix. */
+export function isExcluded(posixPath: string, exclude: string[]): boolean {
+  return exclude.some((pattern) => {
+    const normalized = pattern.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, '');
+    return posixPath === normalized || posixPath.startsWith(`${normalized}/`);
+  });
+}
+
+/** Collect candidate files from configured directories in deterministic order. */
+export async function collectFormatFiles(rootDir: string, config: FormatConfig): Promise<string[]> {
+  const extensions = new Set(config.extensions.map((ext) => ext.toLowerCase()));
+  const files: string[] = [];
+
+  async function walk(relativeDir: string): Promise<void> {
+    let children;
+    try {
+      children = await readdir(join(rootDir, relativeDir), { withFileTypes: true });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
+      throw error;
+    }
+    children.sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN'));
+    for (const child of children) {
+      const relativePath = posix.join(relativeDir, child.name);
+      if (isExcluded(relativePath, config.exclude)) continue;
+      if (child.isDirectory()) {
+        if (child.name.startsWith('.')) continue;
+        await walk(relativePath);
+      } else if (child.isFile() && extensions.has(posix.extname(child.name).toLowerCase())) {
+        files.push(relativePath);
+      }
+    }
+  }
+
+  for (const dir of [...config.directories].sort()) {
+    await walk(dir.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, ''));
+  }
+  return [...new Set(files)].sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'));
+}
